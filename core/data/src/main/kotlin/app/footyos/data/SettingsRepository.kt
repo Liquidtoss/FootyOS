@@ -4,7 +4,11 @@ import android.content.Context
 import androidx.datastore.preferences.core.doublePreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import app.footyos.domain.CalorieAdvice
+import app.footyos.domain.PerformancePlan
+import java.time.LocalDate
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
@@ -17,6 +21,7 @@ data class UserSettings(
     val calorieOffset: Int = 0,
     val carbsTargetGrams: Int = 250,
     val fatTargetGrams: Int = 70,
+    val lastCalorieChange: LocalDate? = null,
 )
 
 class SettingsRepository(private val context: Context) {
@@ -27,6 +32,7 @@ class SettingsRepository(private val context: Context) {
         val carbs = intPreferencesKey("carbs_target")
         val fat = intPreferencesKey("fat_target")
         val calorieOffset = intPreferencesKey("calorie_offset")
+        val lastCalorieChange = stringPreferencesKey("last_calorie_change")
     }
 
     val settings: Flow<UserSettings> = context.dataStore.data.map { values ->
@@ -37,6 +43,7 @@ class SettingsRepository(private val context: Context) {
             calorieOffset = values[Keys.calorieOffset] ?: 0,
             carbsTargetGrams = values[Keys.carbs] ?: 250,
             fatTargetGrams = values[Keys.fat] ?: 70,
+            lastCalorieChange = values[Keys.lastCalorieChange]?.let(LocalDate::parse),
         )
     }
 
@@ -45,7 +52,14 @@ class SettingsRepository(private val context: Context) {
         context.dataStore.edit { it[Keys.protein] = protein; it[Keys.carbs] = carbs; it[Keys.fat] = fat }
     }
 
-    suspend fun adjustCalories(delta: Int) {
-        context.dataStore.edit { it[Keys.calorieOffset] = (it[Keys.calorieOffset] ?: 0) + delta }
+    /** Applies a weekly change once. A second tap, or another within the week, changes nothing. */
+    suspend fun adjustCalories(change: Int, today: LocalDate) {
+        context.dataStore.edit {
+            val last = it[Keys.lastCalorieChange]?.let(LocalDate::parse)
+            if (last != null && CalorieAdvice.nextChangeAllowed(last).isAfter(today)) return@edit
+            val offset = it[Keys.calorieOffset] ?: 0
+            it[Keys.calorieOffset] = offset + PerformancePlan.safeChange(change, offset)
+            it[Keys.lastCalorieChange] = today.toString()
+        }
     }
 }

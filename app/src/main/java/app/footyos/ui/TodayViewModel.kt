@@ -22,7 +22,7 @@ internal class TodayViewModel(
         viewModelScope.launch { weights.saveWeight(WeightEntity(LocalDate.now().toString(), kilograms)) }
     }
 
-    fun adjustCalories(delta: Int) {
-        viewModelScope.launch { settings.adjustCalories(delta) }
+    fun adjustCalories(change: Int) {
+        viewModelScope.launch { settings.adjustCalories(change, LocalDate.now()) }
     }
 }

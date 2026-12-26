@@ -6,6 +6,7 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import app.footyos.domain.decimalText
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -25,11 +26,11 @@ internal fun OfflineMealEditor(enabled: Boolean, onApply: (Nutrients, String, St
     if (expanded) Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text("Enter each food’s label values per 100 g and the amount eaten. Include oils and sauces. No photo recognition or internet is used.")
         OutlinedTextField(food, { food = it }, label = { Text("Food") }, enabled = enabled)
-        OutlinedTextField(grams, { grams = it }, label = { Text("Amount eaten (g)") }, enabled = enabled)
-        OutlinedTextField(kcal, { kcal = it }, label = { Text("kcal per 100 g") }, enabled = enabled)
-        OutlinedTextField(protein, { protein = it }, label = { Text("Protein per 100 g") }, enabled = enabled)
-        OutlinedTextField(carbs, { carbs = it }, label = { Text("Carbs per 100 g") }, enabled = enabled)
-        OutlinedTextField(fat, { fat = it }, label = { Text("Fat per 100 g") }, enabled = enabled)
+        OutlinedTextField(grams, { grams = decimalText(it) }, label = { Text("Amount eaten (g)") }, enabled = enabled)
+        OutlinedTextField(kcal, { kcal = decimalText(it) }, label = { Text("kcal per 100 g") }, enabled = enabled)
+        OutlinedTextField(protein, { protein = decimalText(it) }, label = { Text("Protein per 100 g") }, enabled = enabled)
+        OutlinedTextField(carbs, { carbs = decimalText(it) }, label = { Text("Carbs per 100 g") }, enabled = enabled)
+        OutlinedTextField(fat, { fat = decimalText(it) }, label = { Text("Fat per 100 g") }, enabled = enabled)
         val portion = runCatching { Portion(food.trim(), grams.toDouble(), Nutrients(kcal.toDouble(), protein.toDouble(), carbs.toDouble(), fat.toDouble())) }.getOrNull()
         Button(enabled = enabled && portion != null, onClick = {
             val p = requireNotNull(portion)

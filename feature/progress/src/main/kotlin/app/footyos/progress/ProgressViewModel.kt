@@ -9,6 +9,7 @@ import app.footyos.data.WeightRepository
 import app.footyos.data.WeightSummary
 import app.footyos.data.local.MatchEntity
 import app.footyos.data.local.PerformanceTestEntity
+import java.time.LocalDate
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
@@ -33,7 +34,7 @@ internal class ProgressViewModel(
         ::ProgressState,
     ).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ProgressState())
 
-    fun adjustCalories(delta: Int) {
-        viewModelScope.launch { settings.adjustCalories(delta) }
+    fun adjustCalories(change: Int) {
+        viewModelScope.launch { settings.adjustCalories(change, LocalDate.now()) }
     }
 }

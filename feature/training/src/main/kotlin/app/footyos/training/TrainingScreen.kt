@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -19,6 +20,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import app.footyos.data.TrainingRepository
 import app.footyos.domain.ExerciseCatalog
+import app.footyos.domain.Limits
 import app.footyos.ui.components.DecimalField
 import app.footyos.ui.components.PageHeading
 import app.footyos.ui.components.ScreenColumn
@@ -70,7 +72,12 @@ private fun PerformanceEntry(viewModel: TrainingViewModel) {
         DecimalField("20 m sprint (s)", s20) { s20 = it }
         DecimalField("30 m sprint (s)", s30) { s30 = it }
         DecimalField("Broad jump (cm)", jump) { jump = it }
-        Button(onClick = { viewModel.savePerformance(s10.toDoubleOrNull(), s20.toDoubleOrNull(), s30.toDoubleOrNull(), jump.toDoubleOrNull()) }) { Text("Save test") }
+        val sprints = listOf(s10, s20, s30)
+        val valid = (sprints + jump).any { it.isNotBlank() } &&
+            sprints.all { it.isBlank() || it.toDoubleOrNull()?.let { s -> s in Limits.sprintSeconds } == true } &&
+            (jump.isBlank() || jump.toDoubleOrNull()?.let { cm -> cm in Limits.jumpCm } == true)
+        if (!valid) Text("Fill in at least one result. Sprints take 0.5 to 30 seconds, jumps are 20 to 400 cm.", style = MaterialTheme.typography.bodySmall)
+        Button(enabled = valid, onClick = { viewModel.savePerformance(s10.toDoubleOrNull(), s20.toDoubleOrNull(), s30.toDoubleOrNull(), jump.toDoubleOrNull()) }) { Text("Save test") }
           }
         }
     }

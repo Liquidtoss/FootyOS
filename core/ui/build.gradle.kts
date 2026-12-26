@@ -11,6 +11,7 @@ android {
 }
 
 dependencies {
+    implementation(project(":logic"))
     api(platform("androidx.compose:compose-bom:2026.04.01"))
     api("androidx.compose.material3:material3")
     api("androidx.compose.material:material-icons-extended")

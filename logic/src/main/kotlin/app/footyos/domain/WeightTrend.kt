@@ -1,15 +1,62 @@
 package app.footyos.domain
 
-/** How fast weight is falling, and the calorie change that would bring it back into range. */
-data class WeightTrend(val weeklyLossKg: Double, val calorieAdjustment: Int) {
+import java.time.LocalDate
+import java.time.temporal.ChronoUnit.DAYS
+
+data class WeighIn(val date: LocalDate, val kilograms: Double)
+
+object WeightTrend {
+    private const val WINDOW_DAYS = 21L
+    private const val MIN_WEIGH_INS = 4
+    private const val MIN_SPAN_DAYS = 13L
+    private const val STALE_AFTER_DAYS = 14L
+
+    /**
+     * Kilograms lost per week over the last three weeks of weigh-ins, from a straight-line fit
+     * over their real dates, so daily and weekly weigh-ins give the same answer.
+     * Null when there are too few, they are too close together, or the latest is old.
+     */
+    fun weeklyLossKg(weighIns: List<WeighIn>, today: LocalDate): Double? {
+        val latest = weighIns.filter { !it.date.isAfter(today) }.maxOfOrNull { it.date } ?: return null
+        if (DAYS.between(latest, today) > STALE_AFTER_DAYS) return null
+        val recent = weighIns.filter { it.date in latest.minusDays(WINDOW_DAYS)..latest }
+        if (recent.size < MIN_WEIGH_INS) return null
+        val days = recent.map { DAYS.between(latest, it.date).toDouble() }
+        if (days.max() - days.min() < MIN_SPAN_DAYS) return null
+        val meanDay = days.average()
+        val meanKg = recent.map { it.kilograms }.average()
+        val slope = days.zip(recent) { day, w -> (day - meanDay) * (w.kilograms - meanKg) }.sum() /
+            days.sumOf { (it - meanDay) * (it - meanDay) }
+        return -slope * 7
+    }
+}
+
+/** The weekly calorie check shown on Today and Progress. */
+data class CalorieAdvice(
+    val weeklyLossKg: Double,
+    /** kcal per day to add or remove. Zero means no change. */
+    val change: Int,
+    /** Set while the last change is still being judged. No new change is offered before this date. */
+    val nextCheck: LocalDate?,
+) {
     companion object {
-        /** [weightsKg] is oldest first. Returns null until there are enough weigh-ins to compare. */
-        fun from(weightsKg: List<Double>): WeightTrend? {
-            if (weightsKg.size < 10) return null
-            val previous = weightsKg.dropLast(7).takeLast(7)
-            if (previous.size < 4) return null
-            val weeklyLoss = PerformancePlan.weeklyLoss(previous.average(), weightsKg.takeLast(7).average())
-            return WeightTrend(weeklyLoss, PerformancePlan.calorieAdjustment(weeklyLoss, weightsKg.last()))
+        private const val DAYS_BETWEEN_CHANGES = 7L
+
+        fun nextChangeAllowed(lastChange: LocalDate): LocalDate = lastChange.plusDays(DAYS_BETWEEN_CHANGES)
+
+        fun from(weighIns: List<WeighIn>, currentOffset: Int, lastChange: LocalDate?, today: LocalDate): CalorieAdvice? {
+            val loss = WeightTrend.weeklyLossKg(weighIns, today) ?: return null
+            val waitUntil = lastChange?.let(::nextChangeAllowed)?.takeIf { it.isAfter(today) }
+            val change = if (waitUntil != null) 0 else PerformancePlan.safeChange(
+                PerformancePlan.calorieAdjustment(loss, weighIns.maxBy { it.date }.kilograms), currentOffset,
+            )
+            return CalorieAdvice(loss, change, waitUntil)
         }
     }
+}
+
+fun adviceText(advice: CalorieAdvice): String = when {
+    advice.nextCheck != null -> "Target changed. Next check from ${advice.nextCheck}."
+    advice.change == 0 -> "Stay the course. No calorie change needed."
+    else -> "Suggested change: ${if (advice.change > 0) "+" else ""}${advice.change} kcal a day"
 }

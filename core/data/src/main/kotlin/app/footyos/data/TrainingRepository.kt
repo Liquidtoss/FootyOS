@@ -3,6 +3,7 @@ package app.footyos.data
 import app.footyos.data.local.PerformanceTestEntity
 import app.footyos.data.local.TrainingDao
 import app.footyos.data.local.WorkoutEntryEntity
+import app.footyos.domain.Limits
 import kotlinx.coroutines.flow.Flow
 
 class TrainingRepository(private val dao: TrainingDao) {
@@ -17,5 +18,11 @@ class TrainingRepository(private val dao: TrainingDao) {
         dao.insertWorkoutEntry(entry)
     }
 
-    suspend fun savePerformanceTest(test: PerformanceTestEntity) = dao.insertPerformanceTest(test)
+    suspend fun savePerformanceTest(test: PerformanceTestEntity) {
+        val sprints = listOfNotNull(test.sprint10, test.sprint20, test.sprint30)
+        require(sprints.isNotEmpty() || test.broadJumpCm != null)
+        require(sprints.all { it in Limits.sprintSeconds })
+        require(test.broadJumpCm == null || test.broadJumpCm in Limits.jumpCm)
+        dao.insertPerformanceTest(test)
+    }
 }

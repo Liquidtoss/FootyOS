@@ -2,7 +2,6 @@ package app.footyos.domain
 
 import java.time.DayOfWeek
 import java.time.LocalDate
-import java.time.temporal.ChronoUnit
 
 data class WeightPhase(
     val floorKg: Double,
@@ -12,6 +11,12 @@ data class WeightPhase(
 )
 
 object PerformancePlan {
+    /** No suggestion takes any day below this. */
+    const val MIN_DAILY_CALORIES = 1800
+
+    /** The most a weekly suggestion moves the target. */
+    const val MAX_WEEKLY_CHANGE = 100
+
     const val targetWeightKg = 67.0
 
     val phases = listOf(
@@ -36,8 +41,8 @@ object PerformancePlan {
     fun calorieAdjustment(weeklyLossKg: Double, weightKg: Double): Int {
         val range = phase(weightKg).targetWeeklyLossKg
         return when {
-            weeklyLossKg < range.start - 0.08 -> -150
-            weeklyLossKg > range.endInclusive + 0.12 -> 150
+            weeklyLossKg < range.start - 0.08 -> -MAX_WEEKLY_CHANGE
+            weeklyLossKg > range.endInclusive + 0.12 -> MAX_WEEKLY_CHANGE
             else -> 0
         }
     }
@@ -57,15 +62,10 @@ object PerformancePlan {
         return from.plusDays(kotlin.math.ceil(weeks * 7).toLong())
     }
 
-    fun weeklyLoss(
-        olderAverageKg: Double,
-        newerAverageKg: Double,
-        daysBetween: Long = 7,
-    ): Double {
-        if (daysBetween <= 0) return 0.0
-        return (olderAverageKg - newerAverageKg) * 7.0 / daysBetween
+    /** [change], reduced so that no day falls below [MIN_DAILY_CALORIES]. */
+    fun safeChange(change: Int, currentOffset: Int): Int {
+        if (change >= 0) return change
+        val lowestDay = DayOfWeek.entries.minOf { calories(it, currentOffset) }
+        return maxOf(change, minOf(0, MIN_DAILY_CALORIES - lowestDay))
     }
-
-    fun daysToGoal(current: LocalDate, goal: LocalDate): Long =
-        ChronoUnit.DAYS.between(current, goal)
 }

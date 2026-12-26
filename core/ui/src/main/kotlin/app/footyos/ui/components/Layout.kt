@@ -28,6 +28,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import app.footyos.domain.decimalText
 
 @Composable
 fun ScreenColumn(content: @Composable ColumnScope.() -> Unit) {
@@ -54,8 +55,9 @@ fun IntegerField(label: String, value: String, onValueChange: (String) -> Unit) 
 }
 
 @Composable
-fun DecimalField(label: String, value: String, onValueChange: (String) -> Unit) {
-    OutlinedTextField(value, { onValueChange(it.filter { c -> c.isDigit() || c == '.' }) }, label = { Text(label) }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), modifier = Modifier.fillMaxWidth())
+fun DecimalField(label: String, value: String, enabled: Boolean = true, error: String? = null, onValueChange: (String) -> Unit) {
+    OutlinedTextField(value, { onValueChange(decimalText(it)) }, label = { Text(label) }, enabled = enabled,
+        isError = error != null, supportingText = error?.let { { Text(it) } }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), modifier = Modifier.fillMaxWidth())
 }
 
 @Composable

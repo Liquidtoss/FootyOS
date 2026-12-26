@@ -201,7 +201,7 @@ private fun TrainingLogDialog(
         text = { Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             previous.firstOrNull()?.let { Text("Last time • ${TrainingRecords.summary(it)}", color = MaterialTheme.colorScheme.primary) }
             Text("Enter what you actually completed. Reps are per set${if (exercise.drillPlan().sides == 2) " on each side" else ""}.", style = MaterialTheme.typography.bodySmall)
-            OutlinedTextField(load, { load = it }, label = { Text("Load lb (optional)") }, enabled = !saving, singleLine = true,
+            OutlinedTextField(load, { load = decimalText(it) }, label = { Text("Load lb (optional)") }, enabled = !saving, singleLine = true,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), modifier = Modifier.fillMaxWidth())
             OutlinedTextField(sets, { sets = it }, label = { Text("Sets (1–100)") }, enabled = !saving, singleLine = true,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.fillMaxWidth())

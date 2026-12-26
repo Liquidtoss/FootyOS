@@ -14,7 +14,7 @@ class PerformancePlanTest {
 
     @Test
     fun slowLossRequestsSmallCalorieReduction() {
-        assertEquals(-150, PerformancePlan.calorieAdjustment(0.20, 88.0))
+        assertEquals(-100, PerformancePlan.calorieAdjustment(0.20, 88.0))
     }
 
     @Test

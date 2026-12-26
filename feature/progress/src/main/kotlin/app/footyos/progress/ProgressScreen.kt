@@ -11,7 +11,9 @@ import app.footyos.data.MatchRepository
 import app.footyos.data.SettingsRepository
 import app.footyos.data.TrainingRepository
 import app.footyos.data.WeightRepository
+import app.footyos.domain.adviceText
 import app.footyos.ui.components.PageHeading
+import java.time.LocalDate
 import app.footyos.ui.components.ScreenColumn
 import app.footyos.ui.components.SectionCard
 
@@ -38,11 +40,11 @@ fun ProgressScreen(
             Text("30 m: ${latest?.sprint30 ?: "—"} s")
             Text("Broad jump: ${latest?.broadJumpCm ?: "—"} cm")
         }
-        weight.trend?.let { trend ->
+        weight.advice(LocalDate.now())?.let { advice ->
             SectionCard("Fat-loss trend") {
-                Text("${"%.2f".format(trend.weeklyLossKg)} kg/week")
-                Text(if (trend.calorieAdjustment == 0) "On target" else "Suggested calorie change: ${trend.calorieAdjustment} kcal/day")
-                if (trend.calorieAdjustment != 0) Button(onClick = { viewModel.adjustCalories(trend.calorieAdjustment) }) { Text("Apply") }
+                Text("${"%.2f".format(advice.weeklyLossKg)} kg/week")
+                Text(adviceText(advice))
+                if (advice.change != 0) Button(onClick = { viewModel.adjustCalories(advice.change) }) { Text("Apply") }
             }
         }
         SectionCard("Matches") {
