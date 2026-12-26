@@ -1,4 +1,4 @@
-package app.footyos.ui.components
+package app.footyos.progress
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -18,7 +18,7 @@ import androidx.compose.ui.unit.dp
 import app.footyos.data.local.WeightEntity
 
 @Composable
-fun WeightChart(
+internal fun WeightChart(
     weights: List<WeightEntity>,
     targetKg: Double,
     modifier: Modifier = Modifier,

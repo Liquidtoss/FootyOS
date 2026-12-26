@@ -19,10 +19,10 @@ import androidx.room.RoomDatabase
     exportSchema = true,
 )
 abstract class FootyDatabase : RoomDatabase() {
-    abstract fun footyDao(): FootyDao
     abstract fun matchDao(): MatchDao
     abstract fun nutritionDao(): NutritionDao
     abstract fun trainingDao(): TrainingDao
+    abstract fun weightDao(): WeightDao
 }
 
 val NUTRITION_MIGRATION = object : androidx.room.migration.Migration(1, 2) {

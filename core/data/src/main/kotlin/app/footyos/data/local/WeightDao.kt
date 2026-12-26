@@ -7,7 +7,7 @@ import androidx.room.Query
 import kotlinx.coroutines.flow.Flow
 
 @Dao
-interface FootyDao {
+interface WeightDao {
     @Query("SELECT * FROM weights ORDER BY date")
     fun observeWeights(): Flow<List<WeightEntity>>
 

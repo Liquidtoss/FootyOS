@@ -45,7 +45,7 @@ class SettingsRepository(private val context: Context) {
         context.dataStore.edit { it[Keys.protein] = protein; it[Keys.carbs] = carbs; it[Keys.fat] = fat }
     }
 
-    suspend fun updateCalories(offset: Int) {
-        context.dataStore.edit { it[Keys.calorieOffset] = offset }
+    suspend fun adjustCalories(delta: Int) {
+        context.dataStore.edit { it[Keys.calorieOffset] = (it[Keys.calorieOffset] ?: 0) + delta }
     }
 }

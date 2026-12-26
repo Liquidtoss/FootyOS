@@ -35,11 +35,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.viewmodel.compose.viewModel
 import app.footyos.FootyOsApplication
 import app.footyos.football.FootballScreen
 import app.footyos.nutrition.NutritionScreen
+import app.footyos.progress.ProgressScreen
 import app.footyos.training.TrainingScreen
 
 internal enum class Destination(val label: String) {
@@ -51,8 +50,6 @@ internal enum class Destination(val label: String) {
 fun FootyOsApp(initialUri: Uri?) {
     val context = LocalContext.current
     val container = (context.applicationContext as FootyOsApplication).container
-    val viewModel: AppViewModel = viewModel(factory = AppViewModel.Factory(container.repository, container.matchRepository, container.trainingRepository, container.settingsRepository))
-    val state by viewModel.state.collectAsStateWithLifecycle()
     var destination by rememberSaveable { mutableStateOf(destinationFromUri(initialUri) ?: Destination.Today) }
 
     LaunchedEffect(initialUri) { destinationFromUri(initialUri)?.let { destination = it } }
@@ -81,11 +78,11 @@ fun FootyOsApp(initialUri: Uri?) {
         Crossfade(destination, modifier = Modifier.fillMaxSize().padding(padding), animationSpec = tween(180), label = "screen") { page ->
           screenState.SaveableStateProvider(page.name) {
             when (page) {
-                Destination.Today -> TodayScreen(state, viewModel) { destination = it }
+                Destination.Today -> TodayScreen(container.settingsRepository, container.weightRepository) { destination = it }
                 Destination.Nutrition -> NutritionScreen(container.nutrition)
                 Destination.Training -> TrainingScreen(container.trainingRepository)
                 Destination.Soccer -> FootballScreen(container.matchRepository)
-                Destination.Progress -> ProgressScreen(state, viewModel)
+                Destination.Progress -> ProgressScreen(container.settingsRepository, container.weightRepository, container.matchRepository, container.trainingRepository)
                 Destination.Schedule -> ScheduleScreen(container)
             }
           }
