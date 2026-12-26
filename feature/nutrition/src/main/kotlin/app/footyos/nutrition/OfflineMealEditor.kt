@@ -1,4 +1,4 @@
-package app.footyos.ui.components
+package app.footyos.nutrition
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
@@ -6,13 +6,12 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import app.footyos.nutrition.*
 import org.json.JSONArray
 import org.json.JSONObject
 
 /** Input stays local. Per-100g values come from the user's food label, not invented defaults. */
 @Composable
-fun OfflineMealEditor(enabled: Boolean, onApply: (Nutrients, String, String) -> Unit) {
+internal fun OfflineMealEditor(enabled: Boolean, onApply: (Nutrients, String, String) -> Unit) {
     var expanded by rememberSaveable { mutableStateOf(false) }
     var food by rememberSaveable { mutableStateOf("") }
     var grams by rememberSaveable { mutableStateOf("") }

@@ -1,4 +1,4 @@
-package app.footyos.ui
+package app.footyos.nutrition
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -27,9 +27,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import app.footyos.data.UserSettings
 import app.footyos.domain.PerformancePlan
 import app.footyos.ui.components.IntegerField
-import app.footyos.ui.components.MealPhotoCard
 import app.footyos.ui.components.MetricCard
 import app.footyos.ui.components.PageHeading
 import app.footyos.ui.components.ScreenColumn
@@ -37,7 +37,9 @@ import app.footyos.ui.components.SectionCard
 import java.time.LocalDate
 
 @Composable
-internal fun NutritionScreen(state: AppUiState, viewModel: AppViewModel) {
+fun NutritionScreen(dependencies: NutritionDependencies) {
+    val viewModel = viewModel { NutritionViewModel(dependencies.repository, dependencies.settings) }
+    val settings by viewModel.settings.collectAsStateWithLifecycle()
     var settingsOpen by rememberSaveable { mutableStateOf(false) }
     if (settingsOpen) {
         androidx.compose.ui.window.Dialog(onDismissRequest = { settingsOpen = false }) {
@@ -47,8 +49,8 @@ internal fun NutritionScreen(state: AppUiState, viewModel: AppViewModel) {
                         Text("Nutrition settings", style = MaterialTheme.typography.titleLarge)
                         TextButton(onClick = { settingsOpen = false }) { Text("Done") }
                     }
-                    NutritionGoals(state, viewModel)
-                    app.footyos.ui.components.GeminiSetup()
+                    NutritionGoals(settings, viewModel)
+                    GeminiSetup(dependencies.geminiKeys)
                     LegacyNutritionBaseline(viewModel)
                 }
             }
@@ -62,31 +64,30 @@ internal fun NutritionScreen(state: AppUiState, viewModel: AppViewModel) {
             }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            MetricCard("${PerformancePlan.calories(LocalDate.now().dayOfWeek, state.settings.calorieOffset)}", "kcal target", Modifier.weight(1f))
-            MetricCard("${state.settings.proteinTargetGrams} g", "protein target", Modifier.weight(1f))
+            MetricCard("${PerformancePlan.calories(LocalDate.now().dayOfWeek, settings.calorieOffset)}", "kcal target", Modifier.weight(1f))
+            MetricCard("${settings.proteinTargetGrams} g", "protein target", Modifier.weight(1f))
         }
-        MealPhotoCard(onSave = viewModel::saveMeal)
-        DailyNutrition(state, viewModel)
+        MealPhotoCard(dependencies.geminiKeys, dependencies.geminiAnalysis, onSave = viewModel::saveMeal)
+        DailyNutrition(settings, viewModel)
     }
 }
 
 @Composable
-private fun LegacyNutritionBaseline(viewModel: AppViewModel) {
+private fun LegacyNutritionBaseline(viewModel: NutritionViewModel) {
     val nutrition by viewModel.nutrition.collectAsStateWithLifecycle()
-    val baseline = nutrition.second ?: return
+    val baseline = nutrition.baseline ?: return
     var expanded by rememberSaveable { mutableStateOf(false) }
     TextButton(onClick = { expanded = !expanded }) { Text("Previous daily entry") }
     if (expanded) {
         Text("${baseline.calories} kcal from your previous daily entry is included in today's progress. Remove it if those foods are now logged as meals.")
-        TextButton(onClick = { viewModel.saveNutrition(0, 0, 0, 0, baseline.waistCm, baseline.readiness) }) { Text("Clear previous daily totals") }
+        TextButton(onClick = { viewModel.clearDayTotals(baseline) }) { Text("Clear previous daily totals") }
     }
 }
 
 @Composable
-private fun DailyNutrition(state: AppUiState, viewModel: AppViewModel) {
+private fun DailyNutrition(settings: UserSettings, viewModel: NutritionViewModel) {
     val nutrition by viewModel.nutrition.collectAsStateWithLifecycle()
     val (meals, baseline) = nutrition
-    val settings = state.settings
     SectionCard("Today's progress") {
         val metrics = listOf(
             Triple("Calories", meals.sumOf { it.calories } + (baseline?.calories ?: 0), PerformancePlan.calories(LocalDate.now().dayOfWeek, settings.calorieOffset)),
@@ -112,7 +113,7 @@ private fun DailyNutrition(state: AppUiState, viewModel: AppViewModel) {
             var expanded by rememberSaveable(meal.id) { mutableStateOf(false) }
             TextButton(onClick = { expanded = !expanded }) { Text(if (expanded) "Hide details" else "Meal details") }
             if (expanded) {
-                meal.photoName?.let { app.footyos.ui.components.SavedMealPhoto(it) }
+                meal.photoName?.let { SavedMealPhoto(it) }
                 TextButton(onClick = { viewModel.deleteMeal(meal.id) }) { Text("Delete meal") }
             }
         }
@@ -120,8 +121,7 @@ private fun DailyNutrition(state: AppUiState, viewModel: AppViewModel) {
 }
 
 @Composable
-private fun NutritionGoals(state: AppUiState, viewModel: AppViewModel) {
-    val settings = state.settings
+private fun NutritionGoals(settings: UserSettings, viewModel: NutritionViewModel) {
     var protein by rememberSaveable(settings.proteinTargetGrams) { mutableStateOf(settings.proteinTargetGrams.toString()) }
     var carbs by rememberSaveable(settings.carbsTargetGrams) { mutableStateOf(settings.carbsTargetGrams.toString()) }
     var fat by rememberSaveable(settings.fatTargetGrams) { mutableStateOf(settings.fatTargetGrams.toString()) }

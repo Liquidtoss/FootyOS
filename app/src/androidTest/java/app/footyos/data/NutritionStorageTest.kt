@@ -30,7 +30,7 @@ class NutritionStorageTest {
         }
         val db = Room.databaseBuilder(context, FootyDatabase::class.java, name).addMigrations(NUTRITION_MIGRATION, ESTIMATE_MIGRATION, GEMINI_MIGRATION).build()
         try {
-            val dao = db.footyDao()
+            val dao = db.nutritionDao()
             assertEquals(500, dao.observeNutrition("2026-09-06").first()!!.calories)
             val meal = MealEntryEntity("stable-id", "2026-09-06", "Lunch", null, 600, 40, 60, 22)
             dao.saveMeal(meal)
@@ -46,7 +46,7 @@ class NutritionStorageTest {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val db = Room.inMemoryDatabaseBuilder(context, FootyDatabase::class.java).build()
         try {
-            val dao = db.footyDao()
+            val dao = db.nutritionDao()
             val meal = MealEntryEntity("comparison", "2026-09-06", "Lunch", "meal_test.jpg", 550, 30, 60, 20)
             val offline = MealEstimateEntity(meal.id, "offline", "meal_test.jpg", 500.0, 30.0, 60.0, 20.0, "label-portions-v1", 1, "label inputs")
             dao.saveMealWithOffline(meal, offline)
@@ -67,7 +67,7 @@ class NutritionStorageTest {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val db = Room.inMemoryDatabaseBuilder(context, FootyDatabase::class.java).build()
         try {
-            val dao = db.footyDao()
+            val dao = db.nutritionDao()
             val meal = MealEntryEntity("mismatch", "2026-09-06", "Lunch", "meal_a.jpg", 500, 30, 60, 20)
             val offline = MealEstimateEntity(meal.id, "offline", "meal_a.jpg", 500.0, 30.0, 60.0, 20.0, "v1", 1, "inputs")
             dao.saveMealWithOffline(meal, offline)

@@ -50,6 +50,7 @@ dependencies {
     implementation(project(":core:data"))
     implementation(project(":core:player3d"))
     implementation(project(":core:ui"))
+    implementation(project(":feature:nutrition"))
     implementation(project(":feature:training"))
 
     implementation("androidx.activity:activity-compose:1.13.0")

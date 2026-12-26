@@ -1,9 +1,6 @@
-package app.footyos.ui.components
+package app.footyos.nutrition
 
 import android.graphics.Bitmap
-import androidx.compose.runtime.LaunchedEffect
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import app.footyos.nutrition.GeminiMealResult
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
@@ -16,29 +13,35 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
-import app.footyos.photos.MealPhotos
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.material3.OutlinedTextField
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.footyos.data.local.MealEntryEntity
-import kotlinx.coroutines.launch
+import app.footyos.photos.MealPhotos
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 @Composable
-fun MealPhotoCard(onSave: suspend (MealEntryEntity, app.footyos.data.local.MealEstimateEntity?) -> Unit) {
+internal fun MealPhotoCard(
+    geminiKeys: GeminiKeyStore,
+    geminiAnalysis: GeminiAnalysis,
+    onSave: suspend (MealEntryEntity, app.footyos.data.local.MealEstimateEntity?) -> Unit,
+) {
     val scope = rememberCoroutineScope()
     var mealContext by rememberSaveable { mutableStateOf("") }
     var manualExpanded by rememberSaveable { mutableStateOf(false) }
@@ -55,8 +58,7 @@ fun MealPhotoCard(onSave: suspend (MealEntryEntity, app.footyos.data.local.MealE
     var offlineCreatedAt by rememberSaveable { mutableStateOf(0L) }
     var draftId by rememberSaveable { mutableStateOf(java.util.UUID.randomUUID().toString()) }
     val context = LocalContext.current
-    val container = (context.applicationContext as app.footyos.FootyOsApplication).container
-    val configured by container.geminiKeys.configured.collectAsStateWithLifecycle()
+    val configured by geminiKeys.configured.collectAsStateWithLifecycle()
     var geminiJson by rememberSaveable { mutableStateOf<String?>(null) }
     var geminiStatus by rememberSaveable { mutableStateOf("") }
     var appliedPhoto by rememberSaveable { mutableStateOf<String?>(null) }
@@ -76,13 +78,13 @@ fun MealPhotoCard(onSave: suspend (MealEntryEntity, app.footyos.data.local.MealE
         busy = true
         geminiStatus = "loading"
         try {
-            val result = container.geminiAnalysis.analyze(photo, retry, correction ?: mealContext.trim(), reestimate = correction != null)
+            val result = geminiAnalysis.analyze(photo, retry, correction ?: mealContext.trim(), reestimate = correction != null)
             geminiStatus = result.status
             val json = result.resultJson
             geminiJson = json
             if (correction != null) {
                 if (result.status == "complete" && json != null) { useGemini(json); error = null }
-                else error = app.footyos.nutrition.GeminiErrors.message(result.status) + " Your previous estimate is kept."
+                else error = GeminiErrors.message(result.status) + " Your previous estimate is kept."
             }
             if (json != null && appliedPhoto != photo) {
                 if (kcal.isBlank() && name.isBlank()) useGemini(json)
@@ -96,7 +98,7 @@ fun MealPhotoCard(onSave: suspend (MealEntryEntity, app.footyos.data.local.MealE
         val photo = selected
         if (photo == null) { geminiJson = null; geminiStatus = "" }
         else {
-            val cached = container.geminiAnalysis.cached(photo)
+            val cached = geminiAnalysis.cached(photo)
             geminiStatus = cached?.status ?: ""
             geminiJson = cached?.resultJson
             cached?.resultJson?.let { json ->
@@ -237,9 +239,9 @@ fun MealPhotoCard(onSave: suspend (MealEntryEntity, app.footyos.data.local.MealE
                     }
                     if (!geminiApplied) TextButton(enabled = !busy, onClick = { useGemini(requireNotNull(geminiJson)) }) { Text("Use Gemini totals") }
                 } else {
-                    if (geminiStatus.isNotBlank() || !configured) Text(app.footyos.nutrition.GeminiErrors.message(geminiStatus))
+                    if (geminiStatus.isNotBlank() || !configured) Text(GeminiErrors.message(geminiStatus))
                     if (geminiStatus.isNotBlank() && geminiStatus != "loading") {
-                        Text("Diagnostic: $geminiStatus · ${app.footyos.nutrition.GeminiClient.MODEL}", style = MaterialTheme.typography.bodySmall)
+                        Text("Diagnostic: $geminiStatus · ${GeminiClient.MODEL}", style = MaterialTheme.typography.bodySmall)
                     }
                     if (configured && !busy && geminiStatus !in listOf("", "loading", "complete", "setup", "expired")) {
                         TextButton(onClick = { scope.launch { analyze(requireNotNull(selected), retry = true) } }) { Text("Retry Gemini (sends another request)") }
@@ -278,7 +280,7 @@ fun MealPhotoCard(onSave: suspend (MealEntryEntity, app.footyos.data.local.MealE
                             val values = org.json.JSONArray(it)
                             app.footyos.data.local.MealEstimateEntity(draftId, "offline", offlinePhoto,
                                 values.getDouble(0), values.getDouble(1), values.getDouble(2), values.getDouble(3),
-                                app.footyos.nutrition.OfflineNutrition.VERSION, offlineCreatedAt, offlineDetails)
+                                OfflineNutrition.VERSION, offlineCreatedAt, offlineDetails)
                         }
                         onSave(MealEntryEntity(draftId, java.time.LocalDate.now().toString(), name.trim(), selected,
                             kcal.toInt(), protein.toInt(), carbs.toInt(), fat.toInt(),
@@ -305,7 +307,7 @@ fun MealPhotoCard(onSave: suspend (MealEntryEntity, app.footyos.data.local.MealE
 }
 
 @Composable
-fun SavedMealPhoto(name: String) {
+internal fun SavedMealPhoto(name: String) {
     val context = LocalContext.current
     var expanded by rememberSaveable(name) { mutableStateOf(false) }
     TextButton(onClick = { expanded = !expanded }) { Text(if (expanded) "Hide photo" else "View photo") }

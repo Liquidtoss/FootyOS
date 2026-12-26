@@ -20,6 +20,7 @@ import androidx.room.RoomDatabase
 )
 abstract class FootyDatabase : RoomDatabase() {
     abstract fun footyDao(): FootyDao
+    abstract fun nutritionDao(): NutritionDao
     abstract fun trainingDao(): TrainingDao
 }
 

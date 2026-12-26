@@ -1,6 +1,6 @@
 package app.footyos.nutrition
 
-import app.footyos.data.local.FootyDao
+import app.footyos.data.local.NutritionDao
 import app.footyos.data.local.PhotoAnalysisEntity
 import app.footyos.photos.MealPhotos
 import kotlinx.coroutines.*
@@ -9,7 +9,7 @@ import kotlinx.coroutines.sync.withLock
 
 /** Application-owned work survives navigation; durable claims prevent automatic duplicate calls. */
 class GeminiAnalysis(
-    private val dao: FootyDao,
+    private val dao: NutritionDao,
     private val photos: MealPhotos,
     private val keys: GeminiKeyStore,
     private val transport: GeminiTransport = GeminiClient(),

@@ -1,4 +1,4 @@
-package app.footyos.ui.components
+package app.footyos.nutrition
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
@@ -8,15 +8,13 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import app.footyos.FootyOsApplication
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 @Composable
-fun GeminiSetup() {
+internal fun GeminiSetup(keys: GeminiKeyStore) {
     val context = LocalContext.current
-    val keys = (context.applicationContext as FootyOsApplication).container.geminiKeys
     val configured by keys.configured.collectAsStateWithLifecycle()
     var expanded by remember { mutableStateOf(false) }
     // Never save the plaintext key in saved-instance state.

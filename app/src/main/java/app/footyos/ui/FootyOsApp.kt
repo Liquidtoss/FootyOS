@@ -38,6 +38,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import app.footyos.FootyOsApplication
+import app.footyos.nutrition.NutritionScreen
 import app.footyos.training.TrainingScreen
 
 internal enum class Destination(val label: String) {
@@ -80,7 +81,7 @@ fun FootyOsApp(initialUri: Uri?) {
           screenState.SaveableStateProvider(page.name) {
             when (page) {
                 Destination.Today -> TodayScreen(state, viewModel) { destination = it }
-                Destination.Nutrition -> NutritionScreen(state, viewModel)
+                Destination.Nutrition -> NutritionScreen(container.nutrition)
                 Destination.Training -> TrainingScreen(container.trainingRepository)
                 Destination.Soccer -> SoccerScreen(state, viewModel)
                 Destination.Progress -> ProgressScreen(state, viewModel)
