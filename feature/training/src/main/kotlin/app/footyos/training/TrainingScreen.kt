@@ -32,7 +32,7 @@ import java.time.LocalDate
 @Composable
 fun TrainingScreen(repository: TrainingRepository, messages: Messages) {
     val viewModel = viewModel { TrainingViewModel(repository) }
-    val workouts by viewModel.workouts.collectAsStateWithLifecycle()
+    val workouts = viewModel.workouts.collectAsStateWithLifecycle().value ?: return
     val day = DayOfWeek.from(LocalDate.now())
     var upperBody by rememberSaveable { mutableStateOf(day == DayOfWeek.MONDAY) }
     var sessionActive by remember { mutableStateOf(false) }

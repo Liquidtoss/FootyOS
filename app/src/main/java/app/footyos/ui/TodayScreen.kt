@@ -35,7 +35,7 @@ import java.time.format.DateTimeFormatter
 @Composable
 internal fun TodayScreen(settings: SettingsRepository, weights: WeightRepository, messages: Messages, navigate: (Destination) -> Unit) {
     val viewModel = viewModel { TodayViewModel(settings, weights) }
-    val state by viewModel.state.collectAsStateWithLifecycle()
+    val state = viewModel.state.collectAsStateWithLifecycle().value ?: return
     val day = DayOfWeek.from(LocalDate.now())
     val calories = PerformancePlan.calories(day, state.settings.calorieOffset)
     ScreenColumn {

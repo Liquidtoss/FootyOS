@@ -41,7 +41,7 @@ import java.time.LocalDate
 @Composable
 fun NutritionScreen(dependencies: NutritionDependencies, messages: Messages) {
     val viewModel = viewModel { NutritionViewModel(dependencies.repository, dependencies.settings) }
-    val settings by viewModel.settings.collectAsStateWithLifecycle()
+    val settings = viewModel.settings.collectAsStateWithLifecycle().value ?: return
     var settingsOpen by rememberSaveable { mutableStateOf(false) }
     if (settingsOpen) {
         androidx.compose.ui.window.Dialog(onDismissRequest = { settingsOpen = false }) {
@@ -85,7 +85,7 @@ fun NutritionScreen(dependencies: NutritionDependencies, messages: Messages) {
 
 @Composable
 private fun LegacyNutritionBaseline(viewModel: NutritionViewModel, onClear: (NutritionDayEntity) -> Unit) {
-    val nutrition by viewModel.nutrition.collectAsStateWithLifecycle()
+    val nutrition = viewModel.nutrition.collectAsStateWithLifecycle().value ?: return
     val baseline = nutrition.baseline ?: return
     var expanded by rememberSaveable { mutableStateOf(false) }
     TextButton(onClick = { expanded = !expanded }) { Text("Previous daily entry") }
@@ -97,7 +97,7 @@ private fun LegacyNutritionBaseline(viewModel: NutritionViewModel, onClear: (Nut
 
 @Composable
 private fun DailyNutrition(settings: UserSettings, viewModel: NutritionViewModel, messages: Messages) {
-    val nutrition by viewModel.nutrition.collectAsStateWithLifecycle()
+    val nutrition = viewModel.nutrition.collectAsStateWithLifecycle().value ?: return
     val (meals, baseline) = nutrition
     SectionCard("Today's progress") {
         val metrics = listOf(

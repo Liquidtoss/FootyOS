@@ -3,6 +3,7 @@ package app.footyos.ui
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -23,7 +24,10 @@ class CorrectNumbersTest {
     private val container
         get() = (InstrumentationRegistry.getInstrumentation().targetContext.applicationContext as FootyOsApplication).container
 
+    private fun awaitText(text: String) = compose.waitUntil(5_000) { compose.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty() }
+
     @Test fun commaWeightSavesAsADecimalAndASlippedDigitIsRefused() {
+        awaitText("kg")
         compose.onNodeWithText("kg").performScrollTo().performTextInput("885")
         compose.onNodeWithText("Enter a weight from 30 to 300 kg.").assertExists()
         compose.onNodeWithText("Save").assertIsNotEnabled()
@@ -31,11 +35,12 @@ class CorrectNumbersTest {
         compose.onNodeWithText("kg").performTextInput("88,5")
         compose.onNodeWithText("Save").performScrollTo().assertIsEnabled().performClick()
         compose.waitUntil(5_000) { runBlocking { container.weightRepository.weights.first() }.lastOrNull()?.kilograms == 88.5 }
-        compose.onNodeWithText("88.5 kg").assertExists()
+        awaitText("88.5 kg")
     }
 
     @Test fun emptySprintTestCannotBeSaved() {
         compose.onNodeWithText("Training", useUnmergedTree = true).performClick()
+        awaitText("Record sprint & jump results")
         compose.onNodeWithText("Record sprint & jump results").performScrollTo().performClick()
         compose.onNodeWithText("Save test").performScrollTo().assertIsNotEnabled()
         compose.onNodeWithText("10 m sprint (s)").performScrollTo().performTextInput("1,8")

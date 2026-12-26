@@ -31,6 +31,7 @@ class BackAndConfirmTest {
 
     @Test fun backReturnsToTodayThenLeavesTheApp() {
         open("Soccer")
+        awaitText("Own your wing")
         compose.onNodeWithText("Own your wing").assertExists()
         back()
         awaitText("Your daily edge")
@@ -39,6 +40,7 @@ class BackAndConfirmTest {
     }
 
     @Test fun savingAWeightSaysSo() {
+        awaitText("kg")
         compose.onNodeWithText("kg").performScrollTo().performTextInput("81.2")
         compose.onNodeWithText("Save").performScrollTo().performClick()
         awaitText("Weight saved: 81.2 kg")
