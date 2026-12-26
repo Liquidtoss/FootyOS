@@ -4,7 +4,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Button
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import app.footyos.data.MatchRepository
@@ -25,7 +24,7 @@ fun ProgressScreen(
     training: TrainingRepository,
 ) {
     val viewModel = viewModel { ProgressViewModel(settings, weights, matches, training) }
-    val state by viewModel.state.collectAsStateWithLifecycle()
+    val state = viewModel.state.collectAsStateWithLifecycle().value ?: return
     val weight = state.weight
     ScreenColumn {
         PageHeading("Every session counts", "PROGRESS")

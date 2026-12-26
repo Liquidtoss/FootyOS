@@ -31,7 +31,7 @@ import java.time.LocalDate
 @Composable
 fun FootballScreen(repository: MatchRepository) {
     val viewModel = viewModel { FootballViewModel(repository) }
-    val matches by viewModel.matches.collectAsStateWithLifecycle()
+    val matches = viewModel.matches.collectAsStateWithLifecycle().value ?: return
     var matchDialog by remember { mutableStateOf(false) }
     ScreenColumn {
         PageHeading("Own your wing", "SOCCER")

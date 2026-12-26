@@ -6,9 +6,8 @@ import app.footyos.data.SettingsRepository
 import app.footyos.data.WeightRepository
 import app.footyos.data.WeightSummary
 import app.footyos.data.local.WeightEntity
+import app.footyos.ui.components.screenState
 import java.time.LocalDate
-import kotlinx.coroutines.flow.SharingStarted
-import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
 internal class TodayViewModel(
@@ -16,7 +15,7 @@ internal class TodayViewModel(
     private val weights: WeightRepository,
 ) : ViewModel() {
     val state = WeightSummary.observe(settings, weights)
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), WeightSummary())
+        .screenState(viewModelScope)
 
     fun saveWeight(kilograms: Double) {
         viewModelScope.launch { weights.saveWeight(WeightEntity(LocalDate.now().toString(), kilograms)) }
