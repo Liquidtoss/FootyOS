@@ -52,8 +52,10 @@ private fun Exercise3DScene(exercise: Exercise, playing: Boolean) {
     LaunchedEffect(retry) {
         var figure: Figure3D? = null
         try {
-            figure = Figure3D.load(context, exercise.id)
-            loading = Loading3D.Ready(figure)
+            Figure3D.load(context, exercise.id) {
+                figure = it
+                loading = Loading3D.Ready(it)
+            }
             awaitCancellation()
         } catch (cancel: CancellationException) {
             throw cancel

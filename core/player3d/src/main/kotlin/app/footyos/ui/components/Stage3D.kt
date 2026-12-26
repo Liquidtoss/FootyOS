@@ -96,7 +96,8 @@ internal class Stage3D private constructor(private val eglContext: EGLContext, v
             if (--users > 0) return
             closing = scope.launch {
                 delay(KEEP_WARM_MS)
-                val open = stage?.await()
+                // Opening may have failed after the last user left. There is nothing to close then.
+                val open = try { stage?.await() } catch (cancel: CancellationException) { throw cancel } catch (_: Exception) { null }
                 stage = null
                 open?.close()
             }
@@ -147,7 +148,8 @@ internal class Figure3D private constructor(val stage: Stage3D, private val mode
     }
 
     companion object {
-        suspend fun load(context: Context, id: String): Figure3D = withContext(Dispatchers.Main) {
+        /** [onLoaded] takes over the figure and must close it. A returned one would be lost if the caller was cancelled just then. */
+        suspend fun load(context: Context, id: String, onLoaded: (Figure3D) -> Unit) = withContext(Dispatchers.Main) {
             val file = withContext(Dispatchers.IO) {
                 val bytes = context.assets.open("training3d/$id.glb").use { it.readBytes() }
                 ByteBuffer.allocateDirect(bytes.size).order(ByteOrder.nativeOrder()).put(bytes).apply { rewind() }
@@ -166,7 +168,7 @@ internal class Figure3D private constructor(val stage: Stage3D, private val mode
                     it.compile(Material.CompilerPriorityQueue.HIGH, variants, null, null)
                 }
                 stage.driverIdle()
-                figure
+                onLoaded(figure)
             } catch (failure: Throwable) {
                 model?.let(stage.models::destroyModel)
                 Stage3D.release()
