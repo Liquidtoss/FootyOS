@@ -128,12 +128,34 @@ internal class Stage3D private constructor(private val eglContext: EGLContext, v
 
 /** One exercise's animated model, uploaded and ready to draw. */
 internal class Figure3D private constructor(val stage: Stage3D, private val model: Model, val node: ModelNode) {
+    private var clip = 0
+
+    /** Picks the clip, and shows only the equipment and muscles that belong to it. */
+    fun show(demo: Demo) {
+        clip = demo.clip?.let { name ->
+            (0 until node.animator.animationCount).first { node.animator.getAnimationName(it) == name }
+        } ?: 0
+        node.renderableNodes.forEach { part ->
+            // Its box is the resting pose, so a figure that moves would vanish from close or steep views.
+            part.setCulling(false)
+            // Optional parts are named group/part. Everything else is the figure itself.
+            val name = part.name.orEmpty()
+            val group = name.substringBefore('/', "")
+            part.isVisible = when (group) {
+                "" -> true
+                "muscle" -> name.substringAfter('/') in demo.muscles
+                else -> group in demo.props
+            }
+        }
+        pose(0f)
+    }
+
     fun pose(seconds: Float) {
-        node.animator.applyAnimation(0, seconds)
+        node.animator.applyAnimation(clip, seconds)
         node.animator.updateBoneMatrices()
     }
 
-    val durationSeconds: Float get() = node.animator.getAnimationDuration(0)
+    val durationSeconds: Float get() = node.animator.getAnimationDuration(clip)
 
     /** The view drawing this figure, if it got that far. */
     var view: SceneView? = null
@@ -147,9 +169,9 @@ internal class Figure3D private constructor(val stage: Stage3D, private val mode
     }
 
     companion object {
-        suspend fun load(context: Context, id: String): Figure3D = withContext(Dispatchers.Main) {
+        suspend fun load(context: Context, demo: Demo): Figure3D = withContext(Dispatchers.Main) {
             val file = withContext(Dispatchers.IO) {
-                val bytes = context.assets.open("training3d/$id.glb").use { it.readBytes() }
+                val bytes = context.assets.open("training3d/${demo.file}.glb").use { it.readBytes() }
                 ByteBuffer.allocateDirect(bytes.size).order(ByteOrder.nativeOrder()).put(bytes).apply { rewind() }
             }
             val stage = Stage3D.acquire(context)
@@ -158,7 +180,7 @@ internal class Figure3D private constructor(val stage: Stage3D, private val mode
                 model = stage.models.createModel(file)
                 letFramesThrough()
                 val figure = Figure3D(stage, model, FigureNode(model.instance))
-                figure.pose(0f)
+                figure.show(demo)
                 // Otherwise the first frame blocks while the driver compiles these.
                 val variants = Material.UserVariantFilterBit.DIRECTIONAL_LIGHTING or
                     Material.UserVariantFilterBit.SHADOW_RECEIVER or Material.UserVariantFilterBit.SKINNING

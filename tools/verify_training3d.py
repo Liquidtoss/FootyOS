@@ -67,7 +67,7 @@ def main():
         raise ValueError("Manifest must contain each catalog exercise exactly once")
     ready = 0
     prototypes = 0
-    for entry in entries:
+    for entry in entries + manifest['drills']:
         if entry['status'] == 'pending':
             continue
         if entry['status'] not in {'reviewed', 'prototype'}:
@@ -84,8 +84,8 @@ def main():
         validate_glb(data, entry['requiredClips'])
         if entry['status'] == 'reviewed': ready += 1
         else: prototypes += 1
-    print(f"Inventory valid: {len(entries)} exercises; {ready} reviewed GLBs; {prototypes} prototypes; {len(entries) - ready - prototypes} pending.")
-    if args.require_ready and ready != len(entries):
+    print(f"Inventory valid: {len(entries)} exercises, {len(manifest['drills'])} drills; {ready} reviewed GLBs; {prototypes} prototypes; {len(entries) + len(manifest['drills']) - ready - prototypes} pending.")
+    if args.require_ready and ready != len(entries) + len(manifest['drills']):
         raise ValueError("Library is not ready for full 3D rollout")
 
 

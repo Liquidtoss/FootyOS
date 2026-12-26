@@ -86,22 +86,15 @@
     {
       "id": "swing",
       "status": "prototype",
-      "runtimePath": "core/player3d/src/main/assets/training3d/swing.glb",
+      "runtimePath": "core/player3d/src/main/assets/training3d/figure.glb",
       "requiredClips": [
-        "rep"
+        "swing"
       ],
-      "sourceUrl": "https://mirror.blender.org/demo/asset-bundles/human-base-meshes/human-base-meshes-bundle-v1.0.0.zip",
-      "licensePath": "assets/training3d/licenses/blender-human-base-meshes.txt",
-      "sha256": "3de1b0345918e0d8493f05f8a04c43187f9e86c42bc142ef9de1e2e225ee3d1a",
+      "sourceUrl": "https://github.com/Liquidtoss/FootyOS/tree/main/tools/figure",
+      "licensePath": "assets/training3d/licenses/teaching-figure.txt",
+      "sha256": "ea9f79538adf569dcd28aefb904c1218548a90ee51062ce3a3a1a7afc5421507",
       "reviewEvidence": "docs/training-3d-library.md",
-      "variation": "Bilateral demonstration",
-      "additionalSources": [
-        {
-          "sourceUrl": "https://raw.githubusercontent.com/makehumancommunity/makehuman/master/makehuman/data/3dobjs/base.obj",
-          "licensePath": "assets/training3d/licenses/makehuman-forearm.txt",
-          "region": "Forearms and wrist transition"
-        }
-      ]
+      "variation": "Two-handed; the same on both sides"
     },
     {
       "id": "goblet_squat",
@@ -242,6 +235,23 @@
           "region": "Forearms and wrist transition"
         }
       ]
+    }
+  ],
+  "drills": [
+    {
+      "id": "cut_inside",
+      "status": "prototype",
+      "runtimePath": "core/player3d/src/main/assets/training3d/figure.glb",
+      "requiredClips": [
+        "cut_inside",
+        "cut_inside_right"
+      ],
+      "playsOnce": true,
+      "sourceUrl": "https://github.com/Liquidtoss/FootyOS/tree/main/tools/figure",
+      "licensePath": "assets/training3d/licenses/teaching-figure.txt",
+      "sha256": "ea9f79538adf569dcd28aefb904c1218548a90ee51062ce3a3a1a7afc5421507",
+      "reviewEvidence": "docs/training-3d-library.md",
+      "variation": "Left wing onto the right foot, and its mirror image"
     }
   ]
 }

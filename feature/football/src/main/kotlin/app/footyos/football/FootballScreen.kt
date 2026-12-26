@@ -21,6 +21,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import app.footyos.data.MatchRepository
 import app.footyos.data.local.MatchEntity
+import app.footyos.ui.components.Demo
+import app.footyos.ui.components.DemoViewer
 import app.footyos.ui.components.IntegerField
 import app.footyos.ui.components.Messages
 import app.footyos.ui.components.PageHeading
@@ -34,6 +36,7 @@ fun FootballScreen(repository: MatchRepository, messages: Messages) {
     val viewModel = viewModel { FootballViewModel(repository) }
     val matches = viewModel.matches.collectAsStateWithLifecycle().value ?: return
     var matchDialog by remember { mutableStateOf(false) }
+    var showDrill by remember { mutableStateOf(false) }
     ScreenColumn {
         PageHeading("Own your wing", "SOCCER")
         SectionCard("Thursday winger laboratory • 75–90 min") {
@@ -52,12 +55,21 @@ fun FootballScreen(repository: MatchRepository, messages: Messages) {
         SectionCard("Three dribbling weapons") {
             Text("Body feint → outside burst")
             Text("Show outside → cut inside")
+            TextButton(onClick = { showDrill = true }) { Text("Watch in 3D") }
             Text("Stop/start → explode")
         }
         Button(onClick = { matchDialog = true }) { Text("Log a match") }
         matches.take(3).forEach { match ->
             SectionCard(match.date) { Text("${match.rating ?: "—"}/10 • ${match.goals}G ${match.assists}A • scan ${match.scanning ?: "—"}/10") }
         }
+    }
+    if (showDrill) {
+        AlertDialog(
+            onDismissRequest = { showDrill = false },
+            confirmButton = { TextButton(onClick = { showDrill = false }) { Text("Close") } },
+            title = { Text("Show outside, cut inside") },
+            text = { Column(Modifier.verticalScroll(rememberScrollState())) { DemoViewer(Demo.cutInside) } },
+        )
     }
     if (matchDialog) MatchDialog(onSave = { match -> messages.confirm("Match saved") { viewModel.saveMatch(match) } }) { matchDialog = false }
 }

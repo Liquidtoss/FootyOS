@@ -29,9 +29,9 @@
   },
   {
     "exercise": "swing",
-    "bytes": 5514600,
-    "durationSeconds": 2.0333333015441895,
-    "movingChannels": 22,
+    "bytes": 1385144,
+    "durationSeconds": 2.0,
+    "movingChannels": 16,
     "loopSeamPass": true
   },
   {
@@ -82,5 +82,12 @@
     "durationSeconds": 4.0333333015441895,
     "movingChannels": 12,
     "loopSeamPass": true
+  },
+  {
+    "exercise": "cut_inside",
+    "bytes": 1385144,
+    "durationSeconds": 4.0,
+    "movingChannels": 42,
+    "loopSeamPass": false
   }
 ]

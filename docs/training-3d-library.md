@@ -1,6 +1,6 @@
 # Interactive exercise library
 
-All twelve catalog entries use the native SceneView player and bundled GLBs. Each new animation is authored on the existing continuous, skinned Blender character, with its own `rep` clip, source scene, start/finish review renders and validation report. Assets remain identified as prototypes; technical validation is not a human coaching sign-off.
+All twelve catalog entries use the native SceneView player and bundled GLBs. Except for the swing, each animation is authored on the existing continuous, skinned Blender character, with its own `rep` clip, source scene, start/finish review renders and validation report. Assets remain identified as prototypes; technical validation is not a human coaching sign-off.
 
 ## Demonstrated variations
 
@@ -10,7 +10,7 @@ All twelve catalog entries use the native SceneView player and bundled GLBs. Eac
 | Row | Single-arm row from a staggered hip hinge, with the free hand supported near the front thigh |
 | Overhead press | Single-arm press from rack to overhead, with the bell outside the forearm |
 | Suitcase carry | Single-sided load while walking a closed circular path; stance feet stay in world position between steps |
-| Swing | Two-hand hip hinge to chest-height swing; long arms and a wide handle |
+| Swing | Two-hand hip hinge to chest-height swing, on the teaching figure |
 | Goblet squat | Bell held close with both hands; bent knees track toward the feet |
 | Bulgarian split squat | Bodyweight rear-foot-elevated split squat with a bench |
 | Single-leg RDL | Same-side kettlebell and stance leg, free leg reaches backward with the hinge |
@@ -26,6 +26,19 @@ Unilateral clips demonstrate one side. The viewer explicitly asks users to repea
 Drag to orbit, pinch to zoom, switch front/side/reset views, pause, and choose 0.5× or 1× speed. The guided preview loops before starting and during unpaused preparation, work and rest. Workout pauses and overlays pause the demonstration; the reference dialog has independent preview controls. The renderer pauses in the background. Demonstration motion does not count reps or advance workout timers.
 
 Standing and walking assets use a larger scale than floor exercises so the character remains readable. Models load from the APK without downloading assets. A failed model load retains form cues and the reference-video link, with a retry control.
+
+## The teaching figure (swing and the cut-inside drill)
+
+The swing and the first soccer drill use a new stylized figure: one shared model with a clip per movement, instead of a
+model per exercise. It is a pilot. The other eleven exercises keep the older models until the pilot has been reviewed.
+
+- Built entirely by `tools/figure`: `shape.py` (body, clothes, muscle areas), `motion.py` (movements), `props.py`
+  (equipment and ground), `build.py` (export). No third-party models or motion capture.
+- Rebuild: `blender -b --factory-startup --python tools/figure/build.py` (Blender 4.5). It also updates the checksum.
+- Check the movement: `blender -b --factory-startup --python tools/figure/check_motion.py`. It fails on sliding feet,
+  feet through the ground or ball, overstretched legs, sudden jumps, and loops that don't close.
+- The bright sock and wristband are always the figure's right side, in every view.
+- The movements are drawn to match the written cues. They have not been checked by a coach.
 
 ## Rebuilding and checking
 
