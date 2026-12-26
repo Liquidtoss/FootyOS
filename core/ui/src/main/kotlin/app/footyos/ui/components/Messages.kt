@@ -22,6 +22,8 @@ class Messages : ViewModel() {
         viewModelScope.launch {
             attempt {
                 val result = action()
+                // A second tap found nothing left to do. Keep the first message and its Undo.
+                if (undo != null && result == null) return@attempt
                 if (undo == null) show(done) else show(done) { undo(result) }
             }
         }

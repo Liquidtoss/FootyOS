@@ -1,5 +1,7 @@
 package app.footyos.ui
 
+import android.content.Intent
+import android.net.Uri
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
@@ -7,11 +9,13 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
+import androidx.lifecycle.ViewModelProvider
 import androidx.test.platform.app.InstrumentationRegistry
 import app.footyos.FootyOsApplication
 import app.footyos.MainActivity
 import app.footyos.data.local.MealEntryEntity
 import app.footyos.data.local.MealEstimateEntity
+import app.footyos.ui.components.Messages
 import java.time.LocalDate
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -67,5 +71,32 @@ class BackAndConfirmTest {
 
         val deletedAgain = runBlocking { container.nutrition.repository.deleteMeal(meal.id) }
         assertEquals(listOf(estimate), deletedAgain?.estimates)
+    }
+
+    @Test fun aLinkIsFollowedOnceAndWorksAgain() {
+        val link = Intent(Intent.ACTION_VIEW, Uri.parse("footyos://open/soccer"))
+        fun follow() = compose.runOnUiThread { InstrumentationRegistry.getInstrumentation().callActivityOnNewIntent(compose.activity, link) }
+        follow()
+        awaitText("Own your wing")
+        back()
+        awaitText("Your daily edge")
+        compose.activityRule.scenario.recreate()
+        awaitText("Your daily edge")
+        compose.onNodeWithText("Own your wing").assertDoesNotExist()
+        follow()
+        awaitText("Own your wing")
+    }
+
+    @Test fun aSecondTapOnDeleteKeepsTheUndo() {
+        lateinit var messages: Messages
+        compose.runOnUiThread { messages = ViewModelProvider(compose.activity)[Messages::class.java] }
+        var restored: String? = null
+        compose.runOnUiThread { messages.confirm("First deleted", undo = { it: String? -> restored = it }) { "meal" } }
+        awaitText("First deleted")
+        compose.runOnUiThread { messages.confirm("Second deleted", undo = { it: String? -> restored = it }) { null } }
+        compose.waitForIdle()
+        compose.onNodeWithText("Second deleted").assertDoesNotExist()
+        compose.onNodeWithText("Undo").performClick()
+        compose.waitUntil(5_000) { restored == "meal" }
     }
 }
