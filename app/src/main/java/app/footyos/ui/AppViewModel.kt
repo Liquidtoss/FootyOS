@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import app.footyos.data.FootyRepository
+import app.footyos.data.MatchRepository
 import app.footyos.data.SettingsRepository
 import app.footyos.data.TrainingRepository
 import app.footyos.data.UserSettings
@@ -52,13 +53,14 @@ data class AppUiState(
 
 class AppViewModel(
     private val repository: FootyRepository,
+    private val matchRepository: MatchRepository,
     private val trainingRepository: TrainingRepository,
     private val settingsRepository: SettingsRepository,
 ) : ViewModel() {
     val state: StateFlow<AppUiState> = combine(
         settingsRepository.settings,
         repository.observeWeights(),
-        repository.observeMatches(),
+        matchRepository.matches,
         trainingRepository.performanceTests,
     ) { settings, weights, matches, tests ->
         AppUiState(settings, weights, matches, tests)
@@ -74,10 +76,6 @@ class AppViewModel(
         }
     }
 
-    fun saveMatch(match: MatchEntity) {
-        viewModelScope.launch { repository.saveMatch(match) }
-    }
-
     fun applyCalorieAdjustment(delta: Int) {
         viewModelScope.launch {
             settingsRepository.updateCalories(state.value.settings.calorieOffset + delta)
@@ -86,11 +84,12 @@ class AppViewModel(
 
     class Factory(
         private val repository: FootyRepository,
+    private val matchRepository: MatchRepository,
     private val trainingRepository: TrainingRepository,
         private val settingsRepository: SettingsRepository,
     ) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
         override fun <T : ViewModel> create(modelClass: Class<T>): T =
-            AppViewModel(repository, trainingRepository, settingsRepository) as T
+            AppViewModel(repository, matchRepository, trainingRepository, settingsRepository) as T
     }
 }

@@ -13,10 +13,4 @@ interface FootyDao {
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertWeight(value: WeightEntity)
-
-    @Query("SELECT * FROM matches ORDER BY date DESC, id DESC")
-    fun observeMatches(): Flow<List<MatchEntity>>
-
-    @Insert
-    suspend fun insertMatch(value: MatchEntity)
 }

@@ -1,4 +1,4 @@
-package app.footyos.ui
+package app.footyos.football
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -17,7 +17,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import app.footyos.data.MatchRepository
 import app.footyos.data.local.MatchEntity
 import app.footyos.ui.components.IntegerField
 import app.footyos.ui.components.PageHeading
@@ -27,7 +29,9 @@ import app.footyos.ui.components.SectionCard
 import java.time.LocalDate
 
 @Composable
-internal fun SoccerScreen(state: AppUiState, viewModel: AppViewModel) {
+fun FootballScreen(repository: MatchRepository) {
+    val viewModel = viewModel { FootballViewModel(repository) }
+    val matches by viewModel.matches.collectAsStateWithLifecycle()
     var matchDialog by remember { mutableStateOf(false) }
     ScreenColumn {
         PageHeading("Own your wing", "SOCCER")
@@ -50,7 +54,7 @@ internal fun SoccerScreen(state: AppUiState, viewModel: AppViewModel) {
             Text("Stop/start → explode")
         }
         Button(onClick = { matchDialog = true }) { Text("Log a match") }
-        state.matches.take(3).forEach { match ->
+        matches.take(3).forEach { match ->
             SectionCard(match.date) { Text("${match.rating ?: "—"}/10 • ${match.goals}G ${match.assists}A • scan ${match.scanning ?: "—"}/10") }
         }
     }
@@ -58,7 +62,7 @@ internal fun SoccerScreen(state: AppUiState, viewModel: AppViewModel) {
 }
 
 @Composable
-private fun MatchDialog(viewModel: AppViewModel, onDismiss: () -> Unit) {
+private fun MatchDialog(viewModel: FootballViewModel, onDismiss: () -> Unit) {
     var minutes by remember { mutableStateOf("90") }
     var rating by remember { mutableStateOf("") }
     var energy by remember { mutableStateOf("") }

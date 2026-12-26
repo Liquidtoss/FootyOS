@@ -20,6 +20,7 @@ class AppContainer(context: Context) {
     ).addMigrations(app.footyos.data.local.NUTRITION_MIGRATION, app.footyos.data.local.ESTIMATE_MIGRATION, app.footyos.data.local.GEMINI_MIGRATION).build()
 
     val repository = FootyRepository(database.footyDao())
+    val matchRepository = MatchRepository(database.matchDao())
     val settingsRepository = SettingsRepository(appContext)
     val nutrition = GeminiKeyStore(appContext).let { keys ->
         NutritionDependencies(
