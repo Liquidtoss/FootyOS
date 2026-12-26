@@ -38,6 +38,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import app.footyos.FootyOsApplication
+import app.footyos.training.TrainingScreen
 
 internal enum class Destination(val label: String) {
     Today("Today"), Nutrition("Nutrition"), Training("Training"), Soccer("Soccer"), Progress("Progress"), Schedule("Schedule")
@@ -48,7 +49,7 @@ internal enum class Destination(val label: String) {
 fun FootyOsApp(initialUri: Uri?) {
     val context = LocalContext.current
     val container = (context.applicationContext as FootyOsApplication).container
-    val viewModel: AppViewModel = viewModel(factory = AppViewModel.Factory(container.repository, container.settingsRepository))
+    val viewModel: AppViewModel = viewModel(factory = AppViewModel.Factory(container.repository, container.trainingRepository, container.settingsRepository))
     val state by viewModel.state.collectAsStateWithLifecycle()
     var destination by rememberSaveable { mutableStateOf(destinationFromUri(initialUri) ?: Destination.Today) }
 
@@ -80,7 +81,7 @@ fun FootyOsApp(initialUri: Uri?) {
             when (page) {
                 Destination.Today -> TodayScreen(state, viewModel) { destination = it }
                 Destination.Nutrition -> NutritionScreen(state, viewModel)
-                Destination.Training -> TrainingScreen(state, viewModel)
+                Destination.Training -> TrainingScreen(container.trainingRepository)
                 Destination.Soccer -> SoccerScreen(state, viewModel)
                 Destination.Progress -> ProgressScreen(state, viewModel)
                 Destination.Schedule -> ScheduleScreen(container)

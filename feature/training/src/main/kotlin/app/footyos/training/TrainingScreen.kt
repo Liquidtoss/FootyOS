@@ -1,4 +1,4 @@
-package app.footyos.ui
+package app.footyos.training
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.Arrangement
@@ -15,7 +15,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import app.footyos.data.TrainingRepository
 import app.footyos.domain.ExerciseCatalog
 import app.footyos.ui.components.DecimalField
 import app.footyos.ui.components.PageHeading
@@ -25,7 +27,9 @@ import java.time.DayOfWeek
 import java.time.LocalDate
 
 @Composable
-internal fun TrainingScreen(state: AppUiState, viewModel: AppViewModel) {
+fun TrainingScreen(repository: TrainingRepository) {
+    val viewModel = viewModel { TrainingViewModel(repository) }
+    val workouts by viewModel.workouts.collectAsStateWithLifecycle()
     val day = DayOfWeek.from(LocalDate.now())
     var upperBody by rememberSaveable { mutableStateOf(day == DayOfWeek.MONDAY) }
     var sessionActive by remember { mutableStateOf(false) }
@@ -37,10 +41,10 @@ internal fun TrainingScreen(state: AppUiState, viewModel: AppViewModel) {
             FilterChip(enabled = !sessionActive, selected = upperBody, onClick = { upperBody = true }, label = { Text("Monday · Upper") })
             FilterChip(enabled = !sessionActive, selected = !upperBody, onClick = { upperBody = false }, label = { Text("Wednesday · Power") })
         }
-        app.footyos.ui.components.TrainingSession(
+        TrainingSession(
             exercises = ids.mapNotNull(ExerciseCatalog::byId),
-            completed = state.workouts.filter { it.date == LocalDate.now().toString() && it.sets > 0 }.map { it.exerciseId }.toSet(),
-            history = state.workouts,
+            completed = workouts.filter { it.date == LocalDate.now().toString() && it.sets > 0 }.map { it.exerciseId }.toSet(),
+            history = workouts,
             onSave = viewModel::saveWorkout,
             onSessionActive = { sessionActive = it },
         )
@@ -52,7 +56,7 @@ internal fun TrainingScreen(state: AppUiState, viewModel: AppViewModel) {
 }
 
 @Composable
-private fun PerformanceEntry(viewModel: AppViewModel) {
+private fun PerformanceEntry(viewModel: TrainingViewModel) {
     var expanded by rememberSaveable { mutableStateOf(false) }
     var s10 by remember { mutableStateOf("") }
     var s20 by remember { mutableStateOf("") }

@@ -5,21 +5,21 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import app.footyos.data.FootyRepository
 import app.footyos.data.SettingsRepository
+import app.footyos.data.TrainingRepository
 import app.footyos.data.UserSettings
 import app.footyos.data.local.MatchEntity
 import app.footyos.data.local.NutritionDayEntity
 import app.footyos.data.local.PerformanceTestEntity
 import app.footyos.data.local.WeightEntity
-import app.footyos.data.local.WorkoutEntryEntity
 import app.footyos.domain.PerformancePlan
+import java.time.LocalDate
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-import java.time.LocalDate
 
 data class TrendSummary(
     val weeklyLossKg: Double,
@@ -31,7 +31,6 @@ data class AppUiState(
     val weights: List<WeightEntity> = emptyList(),
     val matches: List<MatchEntity> = emptyList(),
     val tests: List<PerformanceTestEntity> = emptyList(),
-    val workouts: List<WorkoutEntryEntity> = emptyList(),
 ) {
     val currentWeightKg: Double
         get() = weights.lastOrNull()?.kilograms ?: settings.startingWeightKg
@@ -56,16 +55,16 @@ data class AppUiState(
 
 class AppViewModel(
     private val repository: FootyRepository,
+    private val trainingRepository: TrainingRepository,
     private val settingsRepository: SettingsRepository,
 ) : ViewModel() {
     val state: StateFlow<AppUiState> = combine(
         settingsRepository.settings,
         repository.observeWeights(),
         repository.observeMatches(),
-        repository.observePerformanceTests(),
-        repository.observeWorkoutEntries(),
-    ) { settings, weights, matches, tests, workouts ->
-        AppUiState(settings, weights, matches, tests, workouts)
+        trainingRepository.performanceTests,
+    ) { settings, weights, matches, tests ->
+        AppUiState(settings, weights, matches, tests)
     }.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5_000),
@@ -125,28 +124,6 @@ class AppViewModel(
         }
     }
 
-    suspend fun saveWorkout(entry: WorkoutEntryEntity) {
-        require(entry.sets in 1..100)
-        require(entry.loadLb.let { it == null || (it.isFinite() && it in 0.0..2000.0) })
-        require(entry.reps == null || entry.reps in 1..1000)
-        require(entry.rpe == null || entry.rpe in 1..10)
-        repository.saveWorkoutEntry(entry)
-    }
-
-    fun savePerformance(sprint10: Double?, sprint20: Double?, sprint30: Double?, jumpCm: Double?) {
-        viewModelScope.launch {
-            repository.savePerformanceTest(
-                PerformanceTestEntity(
-                    date = LocalDate.now().toString(),
-                    sprint10 = sprint10,
-                    sprint20 = sprint20,
-                    sprint30 = sprint30,
-                    broadJumpCm = jumpCm,
-                ),
-            )
-        }
-    }
-
     fun saveMatch(match: MatchEntity) {
         viewModelScope.launch { repository.saveMatch(match) }
     }
@@ -159,10 +136,11 @@ class AppViewModel(
 
     class Factory(
         private val repository: FootyRepository,
+    private val trainingRepository: TrainingRepository,
         private val settingsRepository: SettingsRepository,
     ) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
         override fun <T : ViewModel> create(modelClass: Class<T>): T =
-            AppViewModel(repository, settingsRepository) as T
+            AppViewModel(repository, trainingRepository, settingsRepository) as T
     }
 }

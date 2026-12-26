@@ -19,6 +19,7 @@ class AppContainer(context: Context) {
     val geminiAnalysis = app.footyos.nutrition.GeminiAnalysis(database.footyDao(), app.footyos.photos.MealPhotos(appContext), geminiKeys)
 
     val repository = FootyRepository(database.footyDao())
+    val trainingRepository = TrainingRepository(database.trainingDao())
     val settingsRepository = SettingsRepository(appContext)
     val reminderScheduler = ReminderScheduler(appContext)
     val calendarRepository = CalendarRepository(appContext)

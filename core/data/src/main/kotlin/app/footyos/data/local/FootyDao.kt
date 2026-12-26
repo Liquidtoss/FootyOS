@@ -90,18 +90,6 @@ interface FootyDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertNutrition(value: NutritionDayEntity)
 
-    @Query("SELECT * FROM workout_entries ORDER BY date DESC, id DESC")
-    fun observeWorkoutEntries(): Flow<List<WorkoutEntryEntity>>
-
-    @Insert
-    suspend fun insertWorkoutEntry(value: WorkoutEntryEntity)
-
-    @Query("SELECT * FROM performance_tests ORDER BY date")
-    fun observePerformanceTests(): Flow<List<PerformanceTestEntity>>
-
-    @Insert
-    suspend fun insertPerformanceTest(value: PerformanceTestEntity)
-
     @Query("SELECT * FROM matches ORDER BY date DESC, id DESC")
     fun observeMatches(): Flow<List<MatchEntity>>
 

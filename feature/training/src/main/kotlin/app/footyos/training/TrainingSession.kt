@@ -1,21 +1,16 @@
-package app.footyos.ui.components
+package app.footyos.training
 
 import android.speech.tts.TextToSpeech
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.filled.EmojiEvents
-import androidx.compose.material.icons.automirrored.filled.ArrowForward
-import androidx.compose.ui.text.input.KeyboardType
-import app.footyos.data.local.WorkoutEntryEntity
-import java.time.LocalDate
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.CancellationException
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.material.icons.filled.EmojiEvents
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -23,13 +18,20 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import app.footyos.data.local.WorkoutEntryEntity
 import app.footyos.domain.*
-import kotlinx.coroutines.delay
+import app.footyos.ui.components.Exercise3DViewer
+import app.footyos.ui.components.ExerciseReferenceDialog
+import java.time.LocalDate
 import java.util.Locale
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 @Composable
 fun TrainingSession(

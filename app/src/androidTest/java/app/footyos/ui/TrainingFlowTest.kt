@@ -12,7 +12,7 @@ import androidx.compose.ui.unit.dp
 import androidx.test.platform.app.InstrumentationRegistry
 import app.footyos.data.local.WorkoutEntryEntity
 import app.footyos.domain.ExerciseCatalog
-import app.footyos.ui.components.TrainingSession
+import app.footyos.training.TrainingSession
 import app.footyos.ui.theme.FootyOsTheme
 import org.junit.Assert.*
 import org.junit.Before
