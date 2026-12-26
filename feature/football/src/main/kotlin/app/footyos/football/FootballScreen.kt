@@ -22,6 +22,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import app.footyos.data.MatchRepository
 import app.footyos.data.local.MatchEntity
 import app.footyos.ui.components.IntegerField
+import app.footyos.ui.components.Messages
 import app.footyos.ui.components.PageHeading
 import app.footyos.ui.components.PlanRow
 import app.footyos.ui.components.ScreenColumn
@@ -29,7 +30,7 @@ import app.footyos.ui.components.SectionCard
 import java.time.LocalDate
 
 @Composable
-fun FootballScreen(repository: MatchRepository) {
+fun FootballScreen(repository: MatchRepository, messages: Messages) {
     val viewModel = viewModel { FootballViewModel(repository) }
     val matches by viewModel.matches.collectAsStateWithLifecycle()
     var matchDialog by remember { mutableStateOf(false) }
@@ -58,11 +59,11 @@ fun FootballScreen(repository: MatchRepository) {
             SectionCard(match.date) { Text("${match.rating ?: "—"}/10 • ${match.goals}G ${match.assists}A • scan ${match.scanning ?: "—"}/10") }
         }
     }
-    if (matchDialog) MatchDialog(viewModel) { matchDialog = false }
+    if (matchDialog) MatchDialog(onSave = { match -> messages.confirm("Match saved") { viewModel.saveMatch(match) } }) { matchDialog = false }
 }
 
 @Composable
-private fun MatchDialog(viewModel: FootballViewModel, onDismiss: () -> Unit) {
+private fun MatchDialog(onSave: (MatchEntity) -> Unit, onDismiss: () -> Unit) {
     var minutes by remember { mutableStateOf("90") }
     var rating by remember { mutableStateOf("") }
     var energy by remember { mutableStateOf("") }
@@ -95,7 +96,7 @@ private fun MatchDialog(viewModel: FootballViewModel, onDismiss: () -> Unit) {
         },
         confirmButton = {
             TextButton(onClick = {
-                viewModel.saveMatch(
+                onSave(
                     MatchEntity(
                         date = LocalDate.now().toString(),
                         minutes = minutes.toIntOrNull() ?: 0,

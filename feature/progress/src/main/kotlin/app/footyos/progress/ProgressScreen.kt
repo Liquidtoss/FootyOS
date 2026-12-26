@@ -12,18 +12,18 @@ import app.footyos.data.SettingsRepository
 import app.footyos.data.TrainingRepository
 import app.footyos.data.WeightRepository
 import app.footyos.domain.adviceText
+import app.footyos.ui.components.Messages
 import app.footyos.ui.components.PageHeading
-import java.time.LocalDate
 import app.footyos.ui.components.ScreenColumn
 import app.footyos.ui.components.SectionCard
+import java.time.LocalDate
 
 @Composable
 fun ProgressScreen(
     settings: SettingsRepository,
     weights: WeightRepository,
     matches: MatchRepository,
-    training: TrainingRepository,
-) {
+    training: TrainingRepository, messages: Messages) {
     val viewModel = viewModel { ProgressViewModel(settings, weights, matches, training) }
     val state by viewModel.state.collectAsStateWithLifecycle()
     val weight = state.weight
@@ -44,7 +44,7 @@ fun ProgressScreen(
             SectionCard("Fat-loss trend") {
                 Text("${"%.2f".format(advice.weeklyLossKg)} kg/week")
                 Text(adviceText(advice))
-                if (advice.change != 0) Button(onClick = { viewModel.adjustCalories(advice.change) }) { Text("Apply") }
+                if (advice.change != 0) Button(onClick = { messages.confirm("Calorie target updated") { viewModel.adjustCalories(advice.change) } }) { Text("Apply") }
             }
         }
         SectionCard("Matches") {

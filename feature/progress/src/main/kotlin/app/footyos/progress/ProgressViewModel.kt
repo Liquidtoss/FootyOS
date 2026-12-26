@@ -13,7 +13,6 @@ import java.time.LocalDate
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
-import kotlinx.coroutines.launch
 
 internal data class ProgressState(
     val weight: WeightSummary = WeightSummary(),
@@ -34,7 +33,5 @@ internal class ProgressViewModel(
         ::ProgressState,
     ).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ProgressState())
 
-    fun adjustCalories(change: Int) {
-        viewModelScope.launch { settings.adjustCalories(change, LocalDate.now()) }
-    }
+    suspend fun adjustCalories(change: Int) = settings.adjustCalories(change, LocalDate.now())
 }

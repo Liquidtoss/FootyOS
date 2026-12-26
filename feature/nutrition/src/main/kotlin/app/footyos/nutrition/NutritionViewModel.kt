@@ -2,6 +2,7 @@ package app.footyos.nutrition
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import app.footyos.data.DeletedMeal
 import app.footyos.data.NutritionRepository
 import app.footyos.data.SettingsRepository
 import app.footyos.data.UserSettings
@@ -17,7 +18,6 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.stateIn
-import kotlinx.coroutines.launch
 
 /** Today's meals plus the older one-entry-per-day total, which counts until the user clears it. */
 internal data class DayNutrition(val meals: List<MealEntryEntity> = emptyList(), val baseline: NutritionDayEntity? = null)
@@ -42,20 +42,14 @@ internal class NutritionViewModel(
 
     suspend fun saveMeal(meal: MealEntryEntity, offline: MealEstimateEntity?) = repository.saveMeal(meal, offline)
 
-    fun deleteMeal(id: String) {
-        viewModelScope.launch { repository.deleteMeal(id) }
-    }
+    suspend fun deleteMeal(id: String) = repository.deleteMeal(id)
+    suspend fun restoreMeal(meal: DeletedMeal) = repository.restoreMeal(meal)
 
-    fun saveMacroGoals(protein: Int, carbs: Int, fat: Int) {
-        viewModelScope.launch { settingsRepository.updateMacros(protein, carbs, fat) }
-    }
+    suspend fun saveMacroGoals(protein: Int, carbs: Int, fat: Int) = settingsRepository.updateMacros(protein, carbs, fat)
 
     /** Zeroes the old daily totals and keeps that day's waist and readiness. */
-    fun clearDayTotals(baseline: NutritionDayEntity) {
-        viewModelScope.launch {
-            repository.saveDayTotals(
-                baseline.copy(date = LocalDate.now().toString(), calories = 0, proteinGrams = 0, carbsGrams = 0, fatGrams = 0),
-            )
-        }
-    }
+    suspend fun clearDayTotals(baseline: NutritionDayEntity) = repository.saveDayTotals(
+        baseline.copy(calories = 0, proteinGrams = 0, carbsGrams = 0, fatGrams = 0),
+    )
+    suspend fun restoreDayTotals(baseline: NutritionDayEntity) = repository.saveDayTotals(baseline)
 }

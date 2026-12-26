@@ -23,6 +23,7 @@ import app.footyos.domain.PerformancePlan
 import app.footyos.domain.adviceText
 import app.footyos.ui.components.DecimalField
 import app.footyos.ui.components.HeroCard
+import app.footyos.ui.components.Messages
 import app.footyos.ui.components.MetricCard
 import app.footyos.ui.components.PageHeading
 import app.footyos.ui.components.ScreenColumn
@@ -32,7 +33,7 @@ import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 
 @Composable
-internal fun TodayScreen(settings: SettingsRepository, weights: WeightRepository, navigate: (Destination) -> Unit) {
+internal fun TodayScreen(settings: SettingsRepository, weights: WeightRepository, messages: Messages, navigate: (Destination) -> Unit) {
     val viewModel = viewModel { TodayViewModel(settings, weights) }
     val state by viewModel.state.collectAsStateWithLifecycle()
     val day = DayOfWeek.from(LocalDate.now())
@@ -55,21 +56,23 @@ internal fun TodayScreen(settings: SettingsRepository, weights: WeightRepository
             SectionCard("Coach check") {
                 Text("Latest trend: ${"%.2f".format(advice.weeklyLossKg)} kg/week")
                 Text(adviceText(advice))
-                if (advice.change != 0) Button(onClick = { viewModel.adjustCalories(advice.change) }) { Text("Apply") }
+                if (advice.change != 0) Button(onClick = { messages.confirm("Calorie target updated") { viewModel.adjustCalories(advice.change) } }) { Text("Apply") }
             }
         }
-        QuickWeight(viewModel)
+        QuickWeight(viewModel, messages)
     }
 }
 
 @Composable
-private fun QuickWeight(viewModel: TodayViewModel) {
+private fun QuickWeight(viewModel: TodayViewModel, messages: Messages) {
     var text by remember { mutableStateOf("") }
     SectionCard("Quick weigh-in") {
         val kilograms = text.toDoubleOrNull()
         val valid = kilograms != null && kilograms in Limits.weightKg
         DecimalField("kg", text, error = if (text.length > 2 && !valid) "Enter a weight from 30 to 300 kg." else null) { text = it }
-        Button(enabled = valid, onClick = { viewModel.saveWeight(requireNotNull(kilograms)); text = "" }) { Text("Save") }
+        Button(enabled = valid, onClick = {
+            messages.confirm("Weight saved: ${"%.1f".format(kilograms)} kg") { viewModel.saveWeight(requireNotNull(kilograms)); text = "" }
+        }) { Text("Save") }
     }
 }
 

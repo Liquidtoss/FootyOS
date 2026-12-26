@@ -22,6 +22,7 @@ import app.footyos.data.TrainingRepository
 import app.footyos.domain.ExerciseCatalog
 import app.footyos.domain.Limits
 import app.footyos.ui.components.DecimalField
+import app.footyos.ui.components.Messages
 import app.footyos.ui.components.PageHeading
 import app.footyos.ui.components.ScreenColumn
 import app.footyos.ui.components.SectionCard
@@ -29,7 +30,7 @@ import java.time.DayOfWeek
 import java.time.LocalDate
 
 @Composable
-fun TrainingScreen(repository: TrainingRepository) {
+fun TrainingScreen(repository: TrainingRepository, messages: Messages) {
     val viewModel = viewModel { TrainingViewModel(repository) }
     val workouts by viewModel.workouts.collectAsStateWithLifecycle()
     val day = DayOfWeek.from(LocalDate.now())
@@ -53,12 +54,12 @@ fun TrainingScreen(repository: TrainingRepository) {
         if (day == DayOfWeek.FRIDAY) {
             SectionCard("Recovery") { Text("30–60 min easy walking pad + ~10 min mobility. No hard HIIT, sprinting, or heavy vest walking.") }
         }
-        PerformanceEntry(viewModel)
+        PerformanceEntry(viewModel, messages)
     }
 }
 
 @Composable
-private fun PerformanceEntry(viewModel: TrainingViewModel) {
+private fun PerformanceEntry(viewModel: TrainingViewModel, messages: Messages) {
     var expanded by rememberSaveable { mutableStateOf(false) }
     var s10 by remember { mutableStateOf("") }
     var s20 by remember { mutableStateOf("") }
@@ -77,7 +78,12 @@ private fun PerformanceEntry(viewModel: TrainingViewModel) {
             sprints.all { it.isBlank() || it.toDoubleOrNull()?.let { s -> s in Limits.sprintSeconds } == true } &&
             (jump.isBlank() || jump.toDoubleOrNull()?.let { cm -> cm in Limits.jumpCm } == true)
         if (!valid) Text("Fill in at least one result. Sprints take 0.5 to 30 seconds, jumps are 20 to 400 cm.", style = MaterialTheme.typography.bodySmall)
-        Button(enabled = valid, onClick = { viewModel.savePerformance(s10.toDoubleOrNull(), s20.toDoubleOrNull(), s30.toDoubleOrNull(), jump.toDoubleOrNull()) }) { Text("Save test") }
+        Button(enabled = valid, onClick = {
+            messages.confirm("Performance test saved") {
+                viewModel.savePerformance(s10.toDoubleOrNull(), s20.toDoubleOrNull(), s30.toDoubleOrNull(), jump.toDoubleOrNull())
+                s10 = ""; s20 = ""; s30 = ""; jump = ""; expanded = false
+            }
+        }) { Text("Save test") }
           }
         }
     }

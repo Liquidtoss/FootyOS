@@ -4,6 +4,7 @@ import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
+import app.footyos.data.DeletedMeal
 import kotlinx.coroutines.flow.Flow
 
 @Dao
@@ -77,6 +78,24 @@ interface NutritionDao {
 
     @Query("DELETE FROM meal_entries WHERE id = :id")
     suspend fun deleteMeal(id: String)
+
+    @Query("SELECT * FROM meal_entries WHERE id = :id")
+    suspend fun meal(id: String): MealEntryEntity?
+
+    @androidx.room.Transaction
+    suspend fun takeMeal(id: String): DeletedMeal? {
+        val meal = meal(id) ?: return null
+        val deleted = DeletedMeal(meal, listOfNotNull(estimate(id, "offline"), estimate(id, "gemini")), comparison(id))
+        deleteMeal(id)
+        return deleted
+    }
+
+    @androidx.room.Transaction
+    suspend fun putBack(deleted: DeletedMeal) {
+        saveMeal(deleted.meal)
+        deleted.estimates.forEach { insertEstimate(it) }
+        deleted.comparison?.let { saveComparison(it) }
+    }
 
     @Query("SELECT * FROM nutrition_days WHERE date = :date LIMIT 1")
     fun observeNutrition(date: String): Flow<NutritionDayEntity?>

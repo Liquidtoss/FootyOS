@@ -1,6 +1,7 @@
 package app.footyos.ui
 
 import android.net.Uri
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -21,6 +22,7 @@ import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
@@ -35,12 +37,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.viewmodel.compose.viewModel
 import app.footyos.FootyOsApplication
 import app.footyos.football.FootballScreen
 import app.footyos.nutrition.NutritionScreen
 import app.footyos.progress.ProgressScreen
 import app.footyos.schedule.ScheduleScreen
 import app.footyos.training.TrainingScreen
+import app.footyos.ui.components.Messages
 
 internal enum class Destination(val label: String) {
     Today("Today"), Nutrition("Nutrition"), Training("Training"), Soccer("Soccer"), Progress("Progress"), Schedule("Schedule")
@@ -55,8 +59,12 @@ fun FootyOsApp(initialUri: Uri?) {
 
     LaunchedEffect(initialUri) { destinationFromUri(initialUri)?.let { destination = it } }
 
+    BackHandler(enabled = destination != Destination.Today) { destination = Destination.Today }
+
+    val messages = viewModel { Messages() }
     val screenState = rememberSaveableStateHolder()
     Scaffold(
+        snackbarHost = { SnackbarHost(messages.host) },
         topBar = { TopAppBar(
             title = { Text("FOOTYOS", style = MaterialTheme.typography.titleMedium, letterSpacing = 3.sp) },
             colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
@@ -79,12 +87,12 @@ fun FootyOsApp(initialUri: Uri?) {
         Crossfade(destination, modifier = Modifier.fillMaxSize().padding(padding), animationSpec = tween(180), label = "screen") { page ->
           screenState.SaveableStateProvider(page.name) {
             when (page) {
-                Destination.Today -> TodayScreen(container.settingsRepository, container.weightRepository) { destination = it }
-                Destination.Nutrition -> NutritionScreen(container.nutrition)
-                Destination.Training -> TrainingScreen(container.trainingRepository)
-                Destination.Soccer -> FootballScreen(container.matchRepository)
-                Destination.Progress -> ProgressScreen(container.settingsRepository, container.weightRepository, container.matchRepository, container.trainingRepository)
-                Destination.Schedule -> ScheduleScreen(container.reminderScheduler)
+                Destination.Today -> TodayScreen(container.settingsRepository, container.weightRepository, messages) { destination = it }
+                Destination.Nutrition -> NutritionScreen(container.nutrition, messages)
+                Destination.Training -> TrainingScreen(container.trainingRepository, messages)
+                Destination.Soccer -> FootballScreen(container.matchRepository, messages)
+                Destination.Progress -> ProgressScreen(container.settingsRepository, container.weightRepository, container.matchRepository, container.trainingRepository, messages)
+                Destination.Schedule -> ScheduleScreen(container.reminderScheduler, messages)
             }
           }
         }

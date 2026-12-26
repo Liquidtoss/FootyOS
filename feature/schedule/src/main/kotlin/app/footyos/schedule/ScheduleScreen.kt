@@ -1,27 +1,46 @@
 package app.footyos.schedule
 
 import android.Manifest
-import android.content.pm.PackageManager
+import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.material3.Button
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
+import androidx.core.app.NotificationManagerCompat
 import app.footyos.reminders.ReminderRequest
 import app.footyos.reminders.ReminderScheduler
+import app.footyos.ui.components.Messages
 import app.footyos.ui.components.PageHeading
 import app.footyos.ui.components.PlanRow
 import app.footyos.ui.components.ScreenColumn
 import app.footyos.ui.components.SectionCard
 import java.time.DayOfWeek
 import java.time.ZonedDateTime
+import java.time.format.DateTimeFormatter
 
 @Composable
-fun ScheduleScreen(reminders: ReminderScheduler) {
+fun ScheduleScreen(reminders: ReminderScheduler, messages: Messages) {
     val context = LocalContext.current
-    val notificationPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}
+    // What to do once the user has answered Android's notification question.
+    var onAnswer by remember { mutableStateOf<(Boolean) -> Unit>({}) }
+    val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { onAnswer(it) }
+    fun withNotifications(then: (allowed: Boolean) -> Unit) {
+        when {
+            NotificationManagerCompat.from(context).areNotificationsEnabled() -> then(true)
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU -> {
+                onAnswer = then
+                permission.launch(Manifest.permission.POST_NOTIFICATIONS)
+            }
+            else -> then(false)
+        }
+    }
     ScreenColumn {
         PageHeading("Make room for better", "YOUR WEEK")
         SectionCard("Weekly anchors") {
@@ -32,21 +51,23 @@ fun ScheduleScreen(reminders: ReminderScheduler) {
         }
         SectionCard("Notifications") {
             Button(onClick = {
-                if (context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
-                    notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
-                }
+                withNotifications { allowed -> messages.show(if (allowed) "Notifications are on" else NOTIFICATIONS_OFF) }
             }) { Text("Enable reminders") }
             OutlinedButton(onClick = {
-                val start = nextOccurrence(DayOfWeek.THURSDAY, 20, 0)
-                reminders.schedule(
-                    ReminderRequest(
-                        id = 400,
-                        title = "Winger development",
-                        body = "Speed → left foot → first touch → 1v1 → finishing",
-                        triggerAtMillis = start.minusMinutes(30).toInstant().toEpochMilli(),
-                        deepLink = "footyos://open/soccer",
-                    ),
-                )
+                withNotifications { allowed ->
+                    val time = nextOccurrence(DayOfWeek.THURSDAY, 19, 30)
+                    reminders.schedule(
+                        ReminderRequest(
+                            id = 400,
+                            title = "Winger development",
+                            body = "Speed → left foot → first touch → 1v1 → finishing",
+                            triggerAtMillis = time.toInstant().toEpochMilli(),
+                            deepLink = "footyos://open/soccer",
+                        ),
+                    )
+                    val label = time.format(DateTimeFormatter.ofPattern("EEEE d MMMM, HH:mm"))
+                    messages.show(if (allowed) "Reminder set for $label" else NOTIFICATIONS_OFF)
+                }
             }) { Text("Schedule next Thursday reminder") }
         }
         SectionCard("Calendar") {
@@ -63,6 +84,8 @@ fun ScheduleScreen(reminders: ReminderScheduler) {
         }
     }
 }
+
+private const val NOTIFICATIONS_OFF = "Notifications are off, so reminders can't appear. Turn them on for FootyOS in Android settings."
 
 private fun nextOccurrence(day: DayOfWeek, hour: Int, minute: Int): ZonedDateTime {
     var date = ZonedDateTime.now().withHour(hour).withMinute(minute).withSecond(0).withNano(0)
