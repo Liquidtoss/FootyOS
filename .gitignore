@@ -2,8 +2,7 @@
 .idea/
 local.properties
 .DS_Store
-/build/
-/app/build/
+build/
 *.iml
 *.jks
 *.keystore

@@ -6,7 +6,7 @@
     {
       "id": "floor_press",
       "status": "prototype",
-      "runtimePath": "app/src/main/assets/training3d/floor_press.glb",
+      "runtimePath": "core/player3d/src/main/assets/training3d/floor_press.glb",
       "requiredClips": [
         "rep"
       ],
@@ -26,7 +26,7 @@
     {
       "id": "row",
       "status": "prototype",
-      "runtimePath": "app/src/main/assets/training3d/row.glb",
+      "runtimePath": "core/player3d/src/main/assets/training3d/row.glb",
       "requiredClips": [
         "rep"
       ],
@@ -46,7 +46,7 @@
     {
       "id": "overhead_press",
       "status": "prototype",
-      "runtimePath": "app/src/main/assets/training3d/overhead_press.glb",
+      "runtimePath": "core/player3d/src/main/assets/training3d/overhead_press.glb",
       "requiredClips": [
         "rep"
       ],
@@ -66,7 +66,7 @@
     {
       "id": "suitcase_carry",
       "status": "prototype",
-      "runtimePath": "app/src/main/assets/training3d/suitcase_carry.glb",
+      "runtimePath": "core/player3d/src/main/assets/training3d/suitcase_carry.glb",
       "requiredClips": [
         "rep"
       ],
@@ -86,7 +86,7 @@
     {
       "id": "swing",
       "status": "prototype",
-      "runtimePath": "app/src/main/assets/training3d/swing.glb",
+      "runtimePath": "core/player3d/src/main/assets/training3d/swing.glb",
       "requiredClips": [
         "rep"
       ],
@@ -106,7 +106,7 @@
     {
       "id": "goblet_squat",
       "status": "prototype",
-      "runtimePath": "app/src/main/assets/training3d/goblet_squat.glb",
+      "runtimePath": "core/player3d/src/main/assets/training3d/goblet_squat.glb",
       "requiredClips": [
         "rep"
       ],
@@ -126,7 +126,7 @@
     {
       "id": "split_squat",
       "status": "prototype",
-      "runtimePath": "app/src/main/assets/training3d/split_squat.glb",
+      "runtimePath": "core/player3d/src/main/assets/training3d/split_squat.glb",
       "requiredClips": [
         "rep"
       ],
@@ -146,7 +146,7 @@
     {
       "id": "single_leg_rdl",
       "status": "prototype",
-      "runtimePath": "app/src/main/assets/training3d/single_leg_rdl.glb",
+      "runtimePath": "core/player3d/src/main/assets/training3d/single_leg_rdl.glb",
       "requiredClips": [
         "rep"
       ],
@@ -166,7 +166,7 @@
     {
       "id": "calf_raise",
       "status": "prototype",
-      "runtimePath": "app/src/main/assets/training3d/calf_raise.glb",
+      "runtimePath": "core/player3d/src/main/assets/training3d/calf_raise.glb",
       "requiredClips": [
         "rep"
       ],
@@ -186,7 +186,7 @@
     {
       "id": "tibialis_raise",
       "status": "prototype",
-      "runtimePath": "app/src/main/assets/training3d/tibialis_raise.glb",
+      "runtimePath": "core/player3d/src/main/assets/training3d/tibialis_raise.glb",
       "requiredClips": [
         "rep"
       ],
@@ -206,7 +206,7 @@
     {
       "id": "copenhagen",
       "status": "prototype",
-      "runtimePath": "app/src/main/assets/training3d/copenhagen.glb",
+      "runtimePath": "core/player3d/src/main/assets/training3d/copenhagen.glb",
       "requiredClips": [
         "rep"
       ],
@@ -226,7 +226,7 @@
     {
       "id": "hamstring_slider",
       "status": "prototype",
-      "runtimePath": "app/src/main/assets/training3d/hamstring_slider.glb",
+      "runtimePath": "core/player3d/src/main/assets/training3d/hamstring_slider.glb",
       "requiredClips": [
         "rep"
       ],

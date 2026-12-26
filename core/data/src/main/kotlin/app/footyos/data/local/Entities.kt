@@ -22,14 +22,14 @@ data class NutritionDayEntity(
 
 @Entity(tableName = "workout_entries")
 data class WorkoutEntryEntity(
-    @PrimaryKey(autoGenerate = true) val id: Long = 0,
-    val date: String,
-    val exerciseId: String,
-    val loadLb: Double?,
-    val sets: Int,
-    val reps: Int?,
+    @PrimaryKey(autoGenerate = true) override val id: Long = 0,
+    override val date: String,
+    override val exerciseId: String,
+    override val loadLb: Double?,
+    override val sets: Int,
+    override val reps: Int?,
     val rpe: Int?,
-)
+) : app.footyos.domain.WorkoutRecord
 
 @Entity(tableName = "performance_tests")
 data class PerformanceTestEntity(

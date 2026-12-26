@@ -78,13 +78,14 @@ fun MealPhotoCard(onSave: suspend (MealEntryEntity, app.footyos.data.local.MealE
         try {
             val result = container.geminiAnalysis.analyze(photo, retry, correction ?: mealContext.trim(), reestimate = correction != null)
             geminiStatus = result.status
-            geminiJson = result.resultJson
+            val json = result.resultJson
+            geminiJson = json
             if (correction != null) {
-                if (result.status == "complete" && result.resultJson != null) { useGemini(result.resultJson); error = null }
+                if (result.status == "complete" && json != null) { useGemini(json); error = null }
                 else error = app.footyos.nutrition.GeminiErrors.message(result.status) + " Your previous estimate is kept."
             }
-            if (result.resultJson != null && appliedPhoto != photo) {
-                if (kcal.isBlank() && name.isBlank()) useGemini(result.resultJson)
+            if (json != null && appliedPhoto != photo) {
+                if (kcal.isBlank() && name.isBlank()) useGemini(json)
                 appliedPhoto = photo
             }
         } catch (e: kotlinx.coroutines.CancellationException) { throw e }

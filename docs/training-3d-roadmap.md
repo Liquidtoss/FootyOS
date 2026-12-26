@@ -34,7 +34,7 @@ Mixamo can help with humanoid rigging, but Adobe ID access is required. Its gene
 
 - Inventory: `assets/training3d/manifest.json`. Pending entries are intentional; no placeholder is marked ready.
 - Source: `assets/training3d/source/<exercise_id>.blend`; preserve the reusable rig in `character.blend`.
-- Runtime: `app/src/main/assets/training3d/<exercise_id>.glb`.
+- Runtime: `core/player3d/src/main/assets/training3d/<exercise_id>.glb`.
 - Clip: `rep` for bilateral work; `left` and `right` for unilateral work. Carries use left/right walking loops; holds use left/right held positions with subtle breathing, not repeated full raises.
 - Units: metres; glTF Y-up; character grounded. Keep root motion in place for this fixed-camera teaching viewport.
 - Export baked skeletal animation, embedded textures, and physically based materials. No remote buffer/image references. One clip must cover a full return to its starting pose for a seamless loop.

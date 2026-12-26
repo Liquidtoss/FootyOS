@@ -4,7 +4,7 @@
 
 - Editable character and exercise scenes: `assets/training3d/source/character.blend` and `floor_press.blend`.
 - Reproducible Blender scripts: `build_floor_press.py` and `render_floor_press.py` in the same source folder.
-- Runtime asset: `app/src/main/assets/training3d/floor_press.glb`.
+- Runtime asset: `core/player3d/src/main/assets/training3d/floor_press.glb`.
 - Front, side and three-quarter PNGs; four-second MP4 and looping GIF previews.
 - Asset provenance: `assets/training3d/licenses/blender-human-base-meshes.txt`.
 

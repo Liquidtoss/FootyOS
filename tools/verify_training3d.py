@@ -60,7 +60,7 @@ def main():
     args = parser.parse_args()
     manifest = json.loads((ROOT / 'assets/training3d/manifest.json').read_text())
     entries = manifest['exercises']
-    catalog = (ROOT / 'app/src/main/java/app/footyos/domain/ExerciseCatalog.kt').read_text()
+    catalog = (ROOT / 'logic/src/main/kotlin/app/footyos/domain/ExerciseCatalog.kt').read_text()
     expected = set(re.findall(r'id = "([^"]+)"', catalog))
     ids = [entry['id'] for entry in entries]
     if len(ids) != len(set(ids)) or set(ids) != expected:

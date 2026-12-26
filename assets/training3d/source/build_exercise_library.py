@@ -6,7 +6,7 @@ import bpy, math, sys, json
 from pathlib import Path
 from mathutils import Vector, Matrix
 ROOT=Path(__file__).resolve().parents[3]
-OUT=ROOT/'assets/training3d'; RUNTIME=ROOT/'app/src/main/assets/training3d'
+OUT=ROOT/'assets/training3d'; RUNTIME=ROOT/'core/player3d/src/main/assets/training3d'
 sys.path.insert(0,str(ROOT/'tools'))
 from pack_training_glb import merge_animations
 IDS=['row','overhead_press','suitcase_carry','swing','goblet_squat','split_squat','single_leg_rdl','calf_raise','tibialis_raise','copenhagen','hamstring_slider']

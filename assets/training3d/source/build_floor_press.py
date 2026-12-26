@@ -313,7 +313,7 @@ prepare_runtime_meshes()
 bpy.ops.object.select_all(action='DESELECT')
 for o in scene.objects:
     if o.type in {'MESH','ARMATURE','CURVE','EMPTY'} and o.name!='Studio ground':o.select_set(True)
-runtime=ROOT/'app/src/main/assets/training3d';runtime.mkdir(parents=True,exist_ok=True)
+runtime=ROOT/'core/player3d/src/main/assets/training3d';runtime.mkdir(parents=True,exist_ok=True)
 bpy.ops.export_scene.gltf(filepath=str(runtime/'floor_press.glb'),export_format='GLB',use_selection=True,export_animations=True,export_animation_mode='SCENE',export_frame_range=True,export_force_sampling=True,export_apply=True)
 sys.path.insert(0,str(ROOT/'tools'))
 from pack_training_glb import merge_animations

@@ -127,7 +127,7 @@ class AppViewModel(
 
     suspend fun saveWorkout(entry: WorkoutEntryEntity) {
         require(entry.sets in 1..100)
-        require(entry.loadLb == null || (entry.loadLb.isFinite() && entry.loadLb in 0.0..2000.0))
+        require(entry.loadLb.let { it == null || (it.isFinite() && it in 0.0..2000.0) })
         require(entry.reps == null || entry.reps in 1..1000)
         require(entry.rpe == null || entry.rpe in 1..10)
         repository.saveWorkoutEntry(entry)

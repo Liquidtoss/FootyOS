@@ -3,7 +3,7 @@ from pathlib import Path
 ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT/'tools'))
 from verify_training3d import validate_glb
-p=ROOT/'app/src/main/assets/training3d/floor_press.glb';data=p.read_bytes();validate_glb(data,['rep'])
+p=ROOT/'core/player3d/src/main/assets/training3d/floor_press.glb';data=p.read_bytes();validate_glb(data,['rep'])
 n=struct.unpack_from('<I',data,12)[0];doc=json.loads(data[20:20+n]);buffers=data[28+n:]
 triangles=sum(doc['accessors'][p['indices']]['count']//3 for m in doc['meshes'] for p in m['primitives'] if 'indices' in p)
 errors=[];lengths=[]

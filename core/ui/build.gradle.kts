@@ -1,0 +1,19 @@
+plugins {
+    id("com.android.library")
+    id("org.jetbrains.kotlin.plugin.compose")
+}
+
+android {
+    namespace = "app.footyos.core.ui"
+    compileSdk = 36
+    defaultConfig { minSdk = 26 }
+    buildFeatures { compose = true }
+}
+
+dependencies {
+    api(platform("androidx.compose:compose-bom:2026.04.01"))
+    api("androidx.compose.material3:material3")
+    api("androidx.compose.material:material-icons-extended")
+    api("androidx.compose.ui:ui")
+    api("androidx.lifecycle:lifecycle-runtime-compose:2.10.0")
+}
