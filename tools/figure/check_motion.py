@@ -57,3 +57,5 @@ def check(name, clip, seconds, loop):
 check('swing', M.swing, M.SWING_SECONDS, True)
 check('cut', M.cut_inside, M.CUT_SECONDS, False)
 print('PASS' if not bad else 'FAIL\n  ' + '\n  '.join(bad))
+sys.stdout.flush()
+if bad: os._exit(1)   # Blender ignores an ordinary exit code from a script

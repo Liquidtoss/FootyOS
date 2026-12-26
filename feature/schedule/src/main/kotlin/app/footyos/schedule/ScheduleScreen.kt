@@ -10,7 +10,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.app.NotificationManagerCompat
@@ -28,17 +28,16 @@ import java.time.format.DateTimeFormatter
 @Composable
 fun ScheduleScreen(reminders: ReminderScheduler, messages: Messages) {
     val context = LocalContext.current
-    // What to do once the user has answered Android's notification question.
-    var onAnswer by remember { mutableStateOf<(Boolean) -> Unit>({}) }
-    val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { onAnswer(it) }
-    fun withNotifications(then: (allowed: Boolean) -> Unit) {
+    // Saved, so the answer to Android's notification question still gets its message after a rotation.
+    var successMessage by rememberSaveable { mutableStateOf("") }
+    fun report(allowed: Boolean) = messages.show(if (allowed) successMessage else NOTIFICATIONS_OFF)
+    val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { report(it) }
+    fun askThenSay(success: String) {
+        successMessage = success
         when {
-            NotificationManagerCompat.from(context).areNotificationsEnabled() -> then(true)
-            Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU -> {
-                onAnswer = then
-                permission.launch(Manifest.permission.POST_NOTIFICATIONS)
-            }
-            else -> then(false)
+            NotificationManagerCompat.from(context).areNotificationsEnabled() -> report(true)
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU -> permission.launch(Manifest.permission.POST_NOTIFICATIONS)
+            else -> report(false)
         }
     }
     ScreenColumn {
@@ -50,24 +49,19 @@ fun ScheduleScreen(reminders: ReminderScheduler, messages: Messages) {
             PlanRow("SUN", "Back on the pitch", "7–9 am · 11v11")
         }
         SectionCard("Notifications") {
-            Button(onClick = {
-                withNotifications { allowed -> messages.show(if (allowed) "Notifications are on" else NOTIFICATIONS_OFF) }
-            }) { Text("Enable reminders") }
+            Button(onClick = { askThenSay("Notifications are on") }) { Text("Enable reminders") }
             OutlinedButton(onClick = {
-                withNotifications { allowed ->
-                    val time = nextOccurrence(DayOfWeek.THURSDAY, 19, 30)
-                    reminders.schedule(
-                        ReminderRequest(
-                            id = 400,
-                            title = "Winger development",
-                            body = "Speed → left foot → first touch → 1v1 → finishing",
-                            triggerAtMillis = time.toInstant().toEpochMilli(),
-                            deepLink = "footyos://open/soccer",
-                        ),
-                    )
-                    val label = time.format(DateTimeFormatter.ofPattern("EEEE d MMMM, HH:mm"))
-                    messages.show(if (allowed) "Reminder set for $label" else NOTIFICATIONS_OFF)
-                }
+                val time = nextOccurrence(DayOfWeek.THURSDAY, 19, 30)
+                reminders.schedule(
+                    ReminderRequest(
+                        id = 400,
+                        title = "Winger development",
+                        body = "Speed → left foot → first touch → 1v1 → finishing",
+                        triggerAtMillis = time.toInstant().toEpochMilli(),
+                        deepLink = "footyos://open/soccer",
+                    ),
+                )
+                askThenSay("Reminder set for ${time.format(DateTimeFormatter.ofPattern("EEEE d MMMM, HH:mm"))}")
             }) { Text("Schedule next Thursday reminder") }
         }
         SectionCard("Calendar") {

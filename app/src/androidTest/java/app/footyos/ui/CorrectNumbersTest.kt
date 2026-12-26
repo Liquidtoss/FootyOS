@@ -49,8 +49,10 @@ class CorrectNumbersTest {
 
     @Test fun aSecondCalorieChangeInTheSameWeekIsIgnored() = runBlocking {
         val settings = container.settingsRepository
-        val today = LocalDate.now()
-        val before = settings.settings.first().calorieOffset
+        val saved = settings.settings.first()
+        // Past the change a previous run of this test may have left.
+        val today = maxOf(LocalDate.now(), saved.lastCalorieChange?.plusDays(7) ?: LocalDate.MIN)
+        val before = saved.calorieOffset
         settings.adjustCalories(-100, today)
         settings.adjustCalories(-100, today.plusDays(6))
         assertEquals(before - 100, settings.settings.first().calorieOffset)

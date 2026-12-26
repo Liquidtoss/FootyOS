@@ -52,12 +52,17 @@ internal enum class Destination(val label: String) {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun FootyOsApp(initialUri: Uri?) {
+fun FootyOsApp(link: Uri?, onLinkOpened: () -> Unit) {
     val context = LocalContext.current
     val container = (context.applicationContext as FootyOsApplication).container
-    var destination by rememberSaveable { mutableStateOf(destinationFromUri(initialUri) ?: Destination.Today) }
+    var destination by rememberSaveable { mutableStateOf(destinationFromUri(link) ?: Destination.Today) }
 
-    LaunchedEffect(initialUri) { destinationFromUri(initialUri)?.let { destination = it } }
+    LaunchedEffect(link) {
+        if (link == null) return@LaunchedEffect
+        destinationFromUri(link)?.let { destination = it }
+        // So the same link works again, and Back isn't undone.
+        onLinkOpened()
+    }
 
     BackHandler(enabled = destination != Destination.Today) { destination = Destination.Today }
 

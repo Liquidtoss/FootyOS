@@ -17,14 +17,15 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        deepLink.value = intent?.data
+        // After a rotation the link has been followed already.
+        if (savedInstanceState == null) deepLink.value = intent?.data
         enableEdgeToEdge(
             statusBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
             navigationBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
         )
         setContent {
             FootyOsTheme {
-                FootyOsApp(initialUri = deepLink.value)
+                FootyOsApp(link = deepLink.value, onLinkOpened = { deepLink.value = null })
             }
         }
     }

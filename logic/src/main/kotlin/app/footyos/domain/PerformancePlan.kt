@@ -25,7 +25,9 @@ object PerformancePlan {
         WeightPhase(67.0, 74.0, 0.35..0.55, 0.45),
     )
 
-    fun calories(day: DayOfWeek, offset: Int = 0): Int =
+    /** The day's target. Older versions could save an offset that went below the floor. */
+    fun calories(day: DayOfWeek, offset: Int = 0): Int = maxOf(
+        MIN_DAILY_CALORIES,
         when (day) {
             DayOfWeek.MONDAY -> 2200
             DayOfWeek.TUESDAY -> 2450
@@ -33,7 +35,8 @@ object PerformancePlan {
             DayOfWeek.THURSDAY -> 2450
             DayOfWeek.FRIDAY -> 2000
             DayOfWeek.SATURDAY, DayOfWeek.SUNDAY -> 2500
-        } + offset
+        } + offset,
+    )
 
     fun phase(weightKg: Double): WeightPhase =
         phases.firstOrNull { weightKg > it.floorKg } ?: phases.last()

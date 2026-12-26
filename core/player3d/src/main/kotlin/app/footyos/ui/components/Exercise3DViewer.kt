@@ -59,8 +59,10 @@ private fun DemoScene(firstSide: Demo, playing: Boolean) {
     LaunchedEffect(retry) {
         var figure: Figure3D? = null
         try {
-            figure = Figure3D.load(context, firstSide)
-            loading = Loading3D.Ready(figure)
+            Figure3D.load(context, firstSide) {
+                figure = it
+                loading = Loading3D.Ready(it)
+            }
             awaitCancellation()
         } catch (cancel: CancellationException) {
             throw cancel
@@ -134,6 +136,7 @@ private fun FigureScene(
     val clock = remember(figure, demo) { PlaybackClock() }
     LaunchedEffect(figure, demo) { figure.show(demo) }
     // A drill that travels can't loop, so it fades out at the finish and back in at the start.
+    // A paused one is always shown in full.
     var cover by remember { mutableFloatStateOf(0f) }
     val coverColor = MaterialTheme.colorScheme.surface
     // Assets use metres with the mat at y=0. Aim at the athlete,
@@ -198,7 +201,7 @@ private fun FigureScene(
             },
         )
     }
-    if (!demo.loops) Box(Modifier.fillMaxSize().drawBehind { if (cover > 0f) drawRect(coverColor, alpha = cover) })
+    if (!demo.loops) Box(Modifier.fillMaxSize().drawBehind { if (running && cover > 0f) drawRect(coverColor, alpha = cover) })
 }
 
 /** Dragging sideways or pinching moves the camera. Swiping up or down scrolls the page as usual. */
