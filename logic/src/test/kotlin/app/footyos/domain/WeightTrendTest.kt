@@ -52,4 +52,20 @@ class WeightTrendTest {
         assertEquals(0, CalorieAdvice.from(losing(0.0, 1, 21), -200, null, today)!!.change)
         assertEquals(0, CalorieAdvice.from(losing(0.0, 1, 21), -500, null, today)!!.change)
     }
+
+    @Test fun aLargeOldOffsetNeverShowsADayBelow1800() {
+        assertEquals(1800, PerformancePlan.calories(java.time.DayOfWeek.FRIDAY, -300))
+        assertEquals(1900, PerformancePlan.calories(java.time.DayOfWeek.MONDAY, -300))
+    }
+
+    @Test fun aWeeklyWeighInMayBeAFewDaysLate() {
+        val days = listOf(26L, 14L, 7L, 0L)
+        assertEquals(0.6, WeightTrend.weeklyLossKg(days.map { WeighIn(today.minusDays(it), 85 + .6 * it / 7) }, today)!!, 0.001)
+    }
+
+    @Test fun impossibleOldWeightsAreIgnored() {
+        val weighIns = losing(0.7, 1, 21)
+        val withOldTypo = weighIns.mapIndexed { i, w -> if (i == 5) w.copy(kilograms = 885.0) else w }
+        assertEquals(0.7, WeightTrend.weeklyLossKg(withOldTypo, today)!!, 0.01)
+    }
 }
