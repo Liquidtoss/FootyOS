@@ -1,19 +1,20 @@
-package app.footyos.calendar
+package app.footyos.schedule
 
 import android.content.Context
 import android.content.Intent
 import android.provider.CalendarContract
 import java.time.ZonedDateTime
 
-data class CalendarEventDraft(
+internal data class CalendarEventDraft(
     val title: String,
     val start: ZonedDateTime,
     val durationMinutes: Int,
     val deepLink: String,
 )
 
-class CalendarRepository(private val context: Context) {
-    fun insertIntent(draft: CalendarEventDraft): Intent {
+/** Opens the calendar app with the event filled in. The user saves it there. */
+internal object CalendarEvents {
+    fun insertIntent(context: Context, draft: CalendarEventDraft): Intent {
         val startMillis = draft.start.toInstant().toEpochMilli()
         val endMillis = draft.start.plusMinutes(draft.durationMinutes.toLong()).toInstant().toEpochMilli()
 

@@ -39,6 +39,7 @@ import app.footyos.FootyOsApplication
 import app.footyos.football.FootballScreen
 import app.footyos.nutrition.NutritionScreen
 import app.footyos.progress.ProgressScreen
+import app.footyos.schedule.ScheduleScreen
 import app.footyos.training.TrainingScreen
 
 internal enum class Destination(val label: String) {
@@ -83,7 +84,7 @@ fun FootyOsApp(initialUri: Uri?) {
                 Destination.Training -> TrainingScreen(container.trainingRepository)
                 Destination.Soccer -> FootballScreen(container.matchRepository)
                 Destination.Progress -> ProgressScreen(container.settingsRepository, container.weightRepository, container.matchRepository, container.trainingRepository)
-                Destination.Schedule -> ScheduleScreen(container)
+                Destination.Schedule -> ScheduleScreen(container.reminderScheduler)
             }
           }
         }

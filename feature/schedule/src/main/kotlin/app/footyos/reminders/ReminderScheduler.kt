@@ -7,7 +7,6 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
-import app.footyos.MainActivity
 
 data class ReminderRequest(
     val id: Int,
@@ -55,9 +54,8 @@ class ReminderScheduler(private val context: Context) {
 
     companion object {
         fun contentIntent(context: Context, id: Int, deepLink: String): PendingIntent {
-            val intent = Intent(context, MainActivity::class.java).apply {
-                action = Intent.ACTION_VIEW
-                data = Uri.parse(deepLink)
+            val intent = Intent(Intent.ACTION_VIEW, Uri.parse(deepLink)).apply {
+                setPackage(context.packageName)
                 flags = Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
             }
             return PendingIntent.getActivity(

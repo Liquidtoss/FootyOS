@@ -1,5 +1,4 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
-    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
     <queries>
@@ -28,9 +27,5 @@
                 <data android:scheme="footyos" android:host="open" />
             </intent-filter>
         </activity>
-
-        <receiver
-            android:name=".reminders.ReminderReceiver"
-            android:exported="false" />
     </application>
 </manifest>

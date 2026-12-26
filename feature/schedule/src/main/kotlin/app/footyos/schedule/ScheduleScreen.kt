@@ -1,4 +1,4 @@
-package app.footyos.ui
+package app.footyos.schedule
 
 import android.Manifest
 import android.content.pm.PackageManager
@@ -9,8 +9,8 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.platform.LocalContext
-import app.footyos.calendar.CalendarEventDraft
 import app.footyos.reminders.ReminderRequest
+import app.footyos.reminders.ReminderScheduler
 import app.footyos.ui.components.PageHeading
 import app.footyos.ui.components.PlanRow
 import app.footyos.ui.components.ScreenColumn
@@ -19,7 +19,7 @@ import java.time.DayOfWeek
 import java.time.ZonedDateTime
 
 @Composable
-internal fun ScheduleScreen(container: app.footyos.data.AppContainer) {
+fun ScheduleScreen(reminders: ReminderScheduler) {
     val context = LocalContext.current
     val notificationPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}
     ScreenColumn {
@@ -38,7 +38,7 @@ internal fun ScheduleScreen(container: app.footyos.data.AppContainer) {
             }) { Text("Enable reminders") }
             OutlinedButton(onClick = {
                 val start = nextOccurrence(DayOfWeek.THURSDAY, 20, 0)
-                container.reminderScheduler.schedule(
+                reminders.schedule(
                     ReminderRequest(
                         id = 400,
                         title = "Winger development",
@@ -57,7 +57,7 @@ internal fun ScheduleScreen(container: app.footyos.data.AppContainer) {
                     durationMinutes = 90,
                     deepLink = "footyos://open/soccer",
                 )
-                context.startActivity(container.calendarRepository.insertIntent(draft))
+                context.startActivity(CalendarEvents.insertIntent(context, draft))
             }) { Text("Add Thursday to calendar") }
             Text("Keep your next session close. Your reminder opens the session in FootyOS.")
         }

@@ -2,7 +2,6 @@ package app.footyos.data
 
 import android.content.Context
 import androidx.room.Room
-import app.footyos.calendar.CalendarRepository
 import app.footyos.data.local.FootyDatabase
 import app.footyos.nutrition.GeminiAnalysis
 import app.footyos.nutrition.GeminiKeyStore
@@ -32,5 +31,4 @@ class AppContainer(context: Context) {
     }
     val trainingRepository = TrainingRepository(database.trainingDao())
     val reminderScheduler = ReminderScheduler(appContext)
-    val calendarRepository = CalendarRepository(appContext)
 }

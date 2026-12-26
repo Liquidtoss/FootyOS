@@ -50,6 +50,7 @@ dependencies {
     implementation(project(":core:data"))
     implementation(project(":core:player3d"))
     implementation(project(":core:ui"))
+    implementation(project(":feature:schedule"))
     implementation(project(":feature:progress"))
     implementation(project(":feature:football"))
     implementation(project(":feature:nutrition"))
