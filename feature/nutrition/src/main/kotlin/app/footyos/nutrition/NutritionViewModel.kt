@@ -4,19 +4,17 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.footyos.data.NutritionRepository
 import app.footyos.data.SettingsRepository
-import app.footyos.data.UserSettings
 import app.footyos.data.local.MealEntryEntity
 import app.footyos.data.local.MealEstimateEntity
 import app.footyos.data.local.NutritionDayEntity
+import app.footyos.ui.components.screenState
 import java.time.LocalDate
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
-import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
 /** Today's meals plus the older one-entry-per-day total, which counts until the user clears it. */
@@ -26,7 +24,7 @@ internal class NutritionViewModel(
     private val repository: NutritionRepository,
     private val settingsRepository: SettingsRepository,
 ) : ViewModel() {
-    val settings = settingsRepository.settings.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), UserSettings())
+    val settings = settingsRepository.settings.screenState(viewModelScope)
 
     private val today = flow {
         while (true) {
@@ -38,7 +36,7 @@ internal class NutritionViewModel(
     @OptIn(ExperimentalCoroutinesApi::class)
     val nutrition = today.distinctUntilChanged().flatMapLatest { date ->
         combine(repository.meals(date), repository.dayTotals(date), ::DayNutrition)
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), DayNutrition())
+    }.screenState(viewModelScope)
 
     suspend fun saveMeal(meal: MealEntryEntity, offline: MealEstimateEntity?) = repository.saveMeal(meal, offline)
 

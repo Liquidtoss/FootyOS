@@ -16,4 +16,5 @@ dependencies {
     api("androidx.compose.material:material-icons-extended")
     api("androidx.compose.ui:ui")
     api("androidx.lifecycle:lifecycle-runtime-compose:2.10.0")
+    testImplementation("junit:junit:4.13.2")
 }

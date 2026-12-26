@@ -1,9 +1,9 @@
 package app.footyos.ui
 
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
-import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.assertIsDisplayed
@@ -18,12 +18,15 @@ class NavigationSmokeTest {
     @get:Rule val compose = createAndroidComposeRule<MainActivity>()
 
     @Test fun mainScreensAndFormRemainReachable() {
+        awaitText("Your daily edge")
         compose.onNodeWithText("Your daily edge").assertIsDisplayed()
         capture("today")
         compose.onNodeWithText("Nutrition", useUnmergedTree = true).performClick()
+        awaitText("Fuel your game")
         compose.onNodeWithText("Fuel your game").assertIsDisplayed()
         capture("nutrition")
         compose.onNodeWithText("Training", useUnmergedTree = true).performClick()
+        awaitText("Built for the pitch")
         compose.onNodeWithText("Built for the pitch").assertIsDisplayed()
         capture("training")
         compose.onNodeWithText("Monday · Upper").performClick()
@@ -41,15 +44,21 @@ class NavigationSmokeTest {
         compose.onNodeWithText("Log sets").performScrollTo().performClick()
         compose.onNodeWithText("Cancel").performClick()
         compose.onNodeWithText("Soccer", useUnmergedTree = true).performClick()
+        awaitText("Own your wing")
         compose.onNodeWithText("Own your wing").assertIsDisplayed()
         capture("soccer")
         compose.onNodeWithText("Progress", useUnmergedTree = true).performClick()
+        awaitText("Every session counts")
         compose.onNodeWithText("Every session counts").assertIsDisplayed()
         capture("progress")
         compose.onNodeWithContentDescription("Schedule").performClick()
         compose.onNodeWithText("Make room for better").assertIsDisplayed()
         capture("schedule")
     }
+
+    /** Screens draw once their data has loaded, which Compose's idle check does not wait for. */
+    private fun awaitText(text: String) =
+        compose.waitUntil(5_000) { compose.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty() }
 
     private fun capture(name: String) {
         compose.waitForIdle()

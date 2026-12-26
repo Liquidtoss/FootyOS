@@ -5,13 +5,12 @@ import androidx.lifecycle.viewModelScope
 import app.footyos.data.TrainingRepository
 import app.footyos.data.local.PerformanceTestEntity
 import app.footyos.data.local.WorkoutEntryEntity
+import app.footyos.ui.components.screenState
 import java.time.LocalDate
-import kotlinx.coroutines.flow.SharingStarted
-import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
 internal class TrainingViewModel(private val repository: TrainingRepository) : ViewModel() {
-    val workouts = repository.workouts.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+    val workouts = repository.workouts.screenState(viewModelScope)
 
     suspend fun saveWorkout(entry: WorkoutEntryEntity) = repository.saveWorkout(entry)
 
