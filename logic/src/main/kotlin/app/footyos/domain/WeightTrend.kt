@@ -6,17 +6,19 @@ import java.time.temporal.ChronoUnit.DAYS
 data class WeighIn(val date: LocalDate, val kilograms: Double)
 
 object WeightTrend {
-    private const val WINDOW_DAYS = 21L
+    private const val WINDOW_DAYS = 27L
     private const val MIN_WEIGH_INS = 4
     private const val MIN_SPAN_DAYS = 13L
     private const val STALE_AFTER_DAYS = 14L
 
     /**
-     * Kilograms lost per week over the last three weeks of weigh-ins, from a straight-line fit
+     * Kilograms lost per week over the last four weeks of weigh-ins, from a straight-line fit
      * over their real dates, so daily and weekly weigh-ins give the same answer.
      * Null when there are too few, they are too close together, or the latest is old.
      */
-    fun weeklyLossKg(weighIns: List<WeighIn>, today: LocalDate): Double? {
+    fun weeklyLossKg(all: List<WeighIn>, today: LocalDate): Double? {
+        // Older versions read "88,5" as 885.
+        val weighIns = all.filter { it.kilograms in Limits.weightKg }
         val latest = weighIns.filter { !it.date.isAfter(today) }.maxOfOrNull { it.date } ?: return null
         if (DAYS.between(latest, today) > STALE_AFTER_DAYS) return null
         val recent = weighIns.filter { it.date in latest.minusDays(WINDOW_DAYS)..latest }
@@ -48,7 +50,7 @@ data class CalorieAdvice(
             val loss = WeightTrend.weeklyLossKg(weighIns, today) ?: return null
             val waitUntil = lastChange?.let(::nextChangeAllowed)?.takeIf { it.isAfter(today) }
             val change = if (waitUntil != null) 0 else PerformancePlan.safeChange(
-                PerformancePlan.calorieAdjustment(loss, weighIns.maxBy { it.date }.kilograms), currentOffset,
+                PerformancePlan.calorieAdjustment(loss, weighIns.filter { it.kilograms in Limits.weightKg }.maxBy { it.date }.kilograms), currentOffset,
             )
             return CalorieAdvice(loss, change, waitUntil)
         }
