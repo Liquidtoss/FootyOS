@@ -1,6 +1,7 @@
 package app.footyos.ui.components
 
 import android.view.TextureView
+import androidx.annotation.OptIn
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -27,7 +28,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -38,6 +41,8 @@ import androidx.lifecycle.compose.currentStateAsState
 import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
 import app.footyos.domain.Exercise
 
@@ -54,7 +59,7 @@ fun DemoPlayer(demo: Demo, playing: Boolean = true) = key(demo.clip) {
     var failed by remember { mutableStateOf(false) }
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         if (failed) {
-            Text("The demo couldn’t play. The written cues are still available.")
+            Text("The demo couldn’t play. The written cues are still available.", Modifier.semantics { liveRegion = LiveRegionMode.Polite })
             TextButton(onClick = { failed = false }) { Text("Retry demo") }
         } else {
             Clip(
@@ -69,7 +74,7 @@ fun DemoPlayer(demo: Demo, playing: Boolean = true) = key(demo.clip) {
                 TextButton(enabled = playing, onClick = { paused = !paused }) {
                     Text(if (!playing) "Demo paused" else if (paused) "Play demo" else "Pause demo")
                 }
-                TextButton(onClick = { slow = !slow }) { Text(if (slow) "0.5×" else "1×") }
+                TextButton(onClick = { slow = !slow }, modifier = Modifier.semantics { contentDescription = if (slow) "Half speed" else "Normal speed" }) { Text(if (slow) "0.5×" else "1×") }
             }
             if (demo.hasWings) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 FilterChip(selected = !rightWing, onClick = { rightWing = false }, label = { Text("Left wing") })
@@ -84,6 +89,7 @@ fun DemoPlayer(demo: Demo, playing: Boolean = true) = key(demo.clip) {
 }
 
 /** Holds a video decoder only while the app is on screen. */
+@OptIn(UnstableApi::class)
 @Composable
 private fun Clip(demo: Demo, running: Boolean, speed: Float, mirrored: Boolean, onFailed: () -> Unit, modifier: Modifier) {
     val context = LocalContext.current
@@ -93,12 +99,15 @@ private fun Clip(demo: Demo, running: Boolean, speed: Float, mirrored: Boolean, 
     var position by remember { mutableLongStateOf(0L) }
     var drawn by remember { mutableStateOf(false) }
     LifecycleStartEffect(demo) {
-        val opened = ExoPlayer.Builder(context).build().apply {
+        val listener = object : Player.Listener {
+            override fun onRenderedFirstFrame() { drawn = true }
+            override fun onPlayerError(error: PlaybackException) = onFailed()
+        }
+        // Some older phones' first choice of decoder fails, but another one works.
+        val renderers = DefaultRenderersFactory(context).setEnableDecoderFallback(true)
+        val opened = ExoPlayer.Builder(context, renderers).build().apply {
             repeatMode = Player.REPEAT_MODE_ONE
-            addListener(object : Player.Listener {
-                override fun onRenderedFirstFrame() { drawn = true }
-                override fun onPlayerError(error: PlaybackException) = onFailed()
-            })
+            addListener(listener)
             // Once per player: attaching again makes a paused clip jump ahead.
             setVideoTextureView(view)
             setMediaItem(MediaItem.fromUri("android.resource://${context.packageName}/${demo.clip}"), position)
@@ -108,6 +117,8 @@ private fun Clip(demo: Demo, running: Boolean, speed: Float, mirrored: Boolean, 
         onStopOrDispose {
             position = opened.currentPosition
             player = null
+            // A slow release reports an error, which must not look like a broken clip.
+            opened.removeListener(listener)
             opened.release()
         }
     }

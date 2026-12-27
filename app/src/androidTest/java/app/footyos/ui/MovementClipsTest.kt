@@ -34,6 +34,14 @@ class MovementClipsTest {
         }
     }
 
+    @Test fun aClipKeepsGoingPastItsEnd() {
+        show()
+        val demo = Demo.of(ExerciseCatalog.byId("calf_raise")!!)
+        open(demo)
+        SystemClock.sleep(8_000) // The clip lasts 6.3 seconds.
+        assertTrue(moves(demo))
+    }
+
     @Test fun pausingStopsThePictureAndSlowMotionKeepsItGoing() {
         show()
         val demo = Demo.of(ExerciseCatalog.byId("swing")!!)

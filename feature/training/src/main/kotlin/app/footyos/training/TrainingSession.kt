@@ -115,7 +115,7 @@ fun TrainingSession(
                     }
                 }
                 if (guided) key(exercise.id) {
-                    GuidedPlayer(exercise, autoStart = startNextId == exercise.id, overlayOpen = menu || reference || pendingId != null, onActive = { active = it; onSessionActive(it) }, onLog = { logging = true })
+                    GuidedPlayer(exercise, autoStart = startNextId == exercise.id, overlayOpen = menu || reference || records || logging || pendingId != null, onActive = { active = it; onSessionActive(it) }, onLog = { logging = true })
                 } else {
                     Button(onClick = { logging = true }, modifier = Modifier.fillMaxWidth()) { Text("Log sets") }
                 }

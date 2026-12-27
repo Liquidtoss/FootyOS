@@ -9,7 +9,7 @@ class Demo private constructor(
     val name: String,
     @param:RawRes internal val clip: Int,
     internal val note: String,
-    /** Muscles shown in red. */
+    /** The main muscles worked. The clip shows most of them in red. */
     internal val muscles: String? = null,
     /** The clip shows the right wing. The left wing sees it mirrored. */
     internal val hasWings: Boolean = false,

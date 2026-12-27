@@ -3,7 +3,7 @@
 Every exercise and all three dribbling moves play as a short silent video, 720 Ã— 720 at 30 frames a second. They live in
 `core/clips/src/main/res/raw` and play offline.
 
-- `Demo.kt` pairs each movement with its clip, the muscles shown in red and a note. A new exercise needs an entry there.
+- `Demo.kt` pairs each movement with its clip, the main muscles worked and a note. A new exercise needs an entry there.
 - `DemoPlayer.kt` plays the clip in a loop. It holds a video decoder only while the app is on screen.
 - The feint and the cut inside were made for the right wing. The left wing sees them mirrored.
 - Playing a clip never counts reps or moves the workout timer.
@@ -13,7 +13,7 @@ Every exercise and all three dribbling moves play as a short silent video, 720 Ã
 - Exercises repeat without a visible seam: the last frame leads into the first.
 - Drills travel, so they fade in from the plain backdrop and back out to it.
 - The backdrop is `#D7D7D7`, the same colour the player shows while a clip loads.
-- Save H.264 in an MP4 file, with no sound.
+- Save H.264 in an MP4 file, with no sound and a keyframe at least every two seconds.
 
 No coach has checked the form in the clips.
 

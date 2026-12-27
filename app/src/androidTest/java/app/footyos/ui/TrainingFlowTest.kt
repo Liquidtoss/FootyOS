@@ -45,6 +45,13 @@ class TrainingFlowTest {
         }
     }
 
+    @Test fun openingRecordsPausesTheDemo() {
+        compose.onNodeWithText("Guided").performScrollTo().performClick()
+        compose.onNodeWithText("Pause demo").assertExists()
+        compose.onNodeWithText("Personal bests & history").performScrollTo().performClick()
+        compose.onNodeWithText("Demo paused").assertExists()
+    }
+
     @Test fun guidedPreviewActuallyMovesBeforeStartingAndStopsWhenPaused() {
         compose.onNodeWithText("Guided").performScrollTo().performClick()
         compose.onNodeWithText("Pause demo").performScrollTo().assertIsDisplayed()
