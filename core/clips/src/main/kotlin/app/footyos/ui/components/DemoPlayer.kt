@@ -1,0 +1,131 @@
+package app.footyos.ui.components
+
+import android.view.TextureView
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleStartEffect
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.currentStateAsState
+import androidx.media3.common.MediaItem
+import androidx.media3.common.PlaybackException
+import androidx.media3.common.Player
+import androidx.media3.exoplayer.ExoPlayer
+import app.footyos.domain.Exercise
+
+/** Offline form demonstration. Playback never advances the workout timer or counts reps. */
+@Composable
+fun ExerciseDemo(exercise: Exercise, playing: Boolean = true) =
+    DemoPlayer(remember(exercise.id) { Demo.of(exercise) }, playing)
+
+@Composable
+fun DemoPlayer(demo: Demo, playing: Boolean = true) = key(demo.clip) {
+    var paused by remember { mutableStateOf(false) }
+    var slow by remember { mutableStateOf(false) }
+    var rightWing by remember { mutableStateOf(false) }
+    var failed by remember { mutableStateOf(false) }
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        if (failed) {
+            Text("The demo couldn’t play. The written cues are still available.")
+            TextButton(onClick = { failed = false }) { Text("Retry demo") }
+        } else {
+            Clip(
+                demo,
+                running = playing && !paused,
+                speed = if (slow) 0.5f else 1f,
+                mirrored = demo.hasWings && !rightWing,
+                onFailed = { failed = true },
+                modifier = Modifier.align(Alignment.CenterHorizontally),
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                TextButton(enabled = playing, onClick = { paused = !paused }) {
+                    Text(if (!playing) "Demo paused" else if (paused) "Play demo" else "Pause demo")
+                }
+                TextButton(onClick = { slow = !slow }) { Text(if (slow) "0.5×" else "1×") }
+            }
+            if (demo.hasWings) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FilterChip(selected = !rightWing, onClick = { rightWing = false }, label = { Text("Left wing") })
+                FilterChip(selected = rightWing, onClick = { rightWing = true }, label = { Text("Right wing") })
+            }
+        }
+        demo.muscles?.let {
+            Text("Works: $it", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.bodySmall)
+        }
+        Text(demo.note, style = MaterialTheme.typography.bodySmall)
+    }
+}
+
+/** Holds a video decoder only while the app is on screen. */
+@Composable
+private fun Clip(demo: Demo, running: Boolean, speed: Float, mirrored: Boolean, onFailed: () -> Unit, modifier: Modifier) {
+    val context = LocalContext.current
+    val lifecycle by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
+    val view = remember { TextureView(context) }
+    var player by remember { mutableStateOf<ExoPlayer?>(null) }
+    var position by remember { mutableLongStateOf(0L) }
+    var drawn by remember { mutableStateOf(false) }
+    LifecycleStartEffect(demo) {
+        val opened = ExoPlayer.Builder(context).build().apply {
+            repeatMode = Player.REPEAT_MODE_ONE
+            addListener(object : Player.Listener {
+                override fun onRenderedFirstFrame() { drawn = true }
+                override fun onPlayerError(error: PlaybackException) = onFailed()
+            })
+            // Once per player: attaching again makes a paused clip jump ahead.
+            setVideoTextureView(view)
+            setMediaItem(MediaItem.fromUri("android.resource://${context.packageName}/${demo.clip}"), position)
+            prepare()
+        }
+        player = opened
+        onStopOrDispose {
+            position = opened.currentPosition
+            player = null
+            opened.release()
+        }
+    }
+    LaunchedEffect(player, running, lifecycle) {
+        player?.playWhenReady = running && lifecycle.isAtLeast(Lifecycle.State.RESUMED)
+    }
+    LaunchedEffect(player, speed) { player?.setPlaybackSpeed(speed) }
+    Box(
+        modifier.widthIn(max = 360.dp).fillMaxWidth().aspectRatio(1f)
+            .clip(MaterialTheme.shapes.medium).background(BACKDROP)
+            .semantics { contentDescription = "Demonstration: ${demo.name}" },
+    ) {
+        AndroidView(factory = { view }, modifier = Modifier.fillMaxSize(), update = { it.scaleX = if (mirrored) -1f else 1f })
+        if (!drawn) Box(Modifier.fillMaxSize().background(BACKDROP)) {
+            Text("Loading demo…", Modifier.align(Alignment.Center), color = Color.Black)
+        }
+    }
+}
+
+/** The plain colour behind the figure in every clip. */
+private val BACKDROP = Color(0xFFD7D7D7)

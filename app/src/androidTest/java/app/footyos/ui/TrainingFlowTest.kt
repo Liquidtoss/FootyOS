@@ -49,9 +49,9 @@ class TrainingFlowTest {
         compose.onNodeWithText("Guided").performScrollTo().performClick()
         compose.onNodeWithText("Pause demo").performScrollTo().assertIsDisplayed()
         compose.waitUntil(10_000) {
-            compose.onAllNodesWithText("Loading 3D…").fetchSemanticsNodes().isEmpty()
+            compose.onAllNodesWithText("Loading demo…").fetchSemanticsNodes().isEmpty()
         }
-        // SurfaceView animation uses the real render clock, not Compose's test clock.
+        // Video uses the real render clock, not Compose's test clock.
         android.os.SystemClock.sleep(2000)
         val automation = InstrumentationRegistry.getInstrumentation().uiAutomation
         fun pixels(): IntArray {

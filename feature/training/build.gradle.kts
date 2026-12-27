@@ -13,6 +13,6 @@ android {
 dependencies {
     implementation(project(":core:data"))
     implementation(project(":core:ui"))
-    implementation(project(":core:player3d"))
+    implementation(project(":core:clips"))
     implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.10.0")
 }

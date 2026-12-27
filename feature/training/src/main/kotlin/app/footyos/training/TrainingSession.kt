@@ -25,7 +25,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import app.footyos.data.local.WorkoutEntryEntity
 import app.footyos.domain.*
-import app.footyos.ui.components.Exercise3DViewer
+import app.footyos.ui.components.ExerciseDemo
 import app.footyos.ui.components.ExerciseReferenceDialog
 import java.time.LocalDate
 import java.util.Locale
@@ -307,7 +307,7 @@ private fun GuidedPlayer(exercise: Exercise, autoStart: Boolean, overlayOpen: Bo
         if (running) TextButton(onClick = { paused = true; update(GuidedDrill()) }) { Text("End exercise") }
     }
     if (audio && !voiceReady) Text("Voice unavailable on this device. Follow the on-screen cues.", style = MaterialTheme.typography.bodySmall)
-    Exercise3DViewer(exercise, playing = !overlayOpen && (!running || !paused))
+    ExerciseDemo(exercise, playing = !overlayOpen && (!running || !paused))
     Text(cue, style = MaterialTheme.typography.bodyMedium)
     if (drill.phase == DrillPhase.Complete) {
         Text("${plan.sets} sets complete", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.primary)

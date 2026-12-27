@@ -2,9 +2,9 @@
 
 The Training page shows one exercise at a time with explicit Previous / Next buttons and an always-available Session list. Guided is the initial mode; the user's mode and audio preferences persist locally. Simple mode has a compact form icon on the right and a full-width Log sets button at the bottom.
 
-Guided sessions use a 10-second preparation countdown, spoken form cues through Android text-to-speech, repeating start/finish position diagrams, explicit rep completion, timed carries/holds, side changes, and rest. Users can pause, resume, end, or shorten rest. Plan and mode controls are hidden during active exercises; opening guidance or the session list pauses the timer. Leaving the foreground pauses the session and stops speech; the screen stays awake during active foreground training. Completed exercises are reviewed before saving. Today's progress reflects saved workout entries, not elapsed timers.
+Guided sessions use a 10-second preparation countdown, spoken form cues through Android text-to-speech, a looping clip of the movement, explicit rep completion, timed carries/holds, side changes, and rest. Users can pause, resume, end, or shorten rest. Plan and mode controls are hidden during active exercises; opening guidance or the session list pauses the timer. Leaving the foreground pauses the session and stops speech; the screen stays awake during active foreground training. Completed exercises are reviewed before saving. Today's progress reflects saved workout entries, not elapsed timers.
 
-These are position diagrams, not hosted looping instructional videos. Full external technique references remain accessible through the play icon. Coach speech depends on an installed TTS voice; all cues also appear as text. Timed Copenhagen work uses the existing prescription's lower bound (20 seconds). The current workout storage supports sets/reps/load/RPE, not per-side duration history.
+See [movement clips](movement-clips.md) for how the clips work. Full external technique references remain accessible through the play icon. Coach speech depends on an installed TTS voice; all cues also appear as text. Timed Copenhagen work uses the existing prescription's lower bound (20 seconds). The current workout storage supports sets/reps/load/RPE, not per-side duration history.
 
 ## Research basis
 

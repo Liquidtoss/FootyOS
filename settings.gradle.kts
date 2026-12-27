@@ -15,7 +15,7 @@ dependencyResolutionManagement {
 }
 
 rootProject.name = "FootyOS"
-include(":app", ":logic", ":core:data", ":core:ui", ":core:player3d")
+include(":app", ":logic", ":core:data", ":core:ui", ":core:clips")
 include(":feature:training")
 include(":feature:nutrition")
 include(":feature:football")

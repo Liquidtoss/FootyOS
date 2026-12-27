@@ -1,0 +1,103 @@
+package app.footyos.ui
+
+import android.graphics.Bitmap
+import android.os.SystemClock
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.test.platform.app.InstrumentationRegistry
+import app.footyos.domain.ExerciseCatalog
+import app.footyos.ui.components.Demo
+import app.footyos.ui.components.DemoPlayer
+import app.footyos.ui.theme.FootyOsTheme
+import java.io.File
+import kotlin.math.abs
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+
+/** Plays every bundled clip, checks that the picture moves, and photographs it for review. */
+class MovementClipsTest {
+    @get:Rule val compose = createComposeRule()
+    private val shown = mutableStateOf(Demo.stopStart)
+
+    @Test fun everyClipPlaysOffline() {
+        show()
+        for (demo in ExerciseCatalog.exercises.map(Demo::of) + listOf(Demo.stopStart, Demo.bodyFeint, Demo.cutInside)) {
+            open(demo)
+            compose.onNodeWithText("Retry demo").assertDoesNotExist()
+            assertTrue("${demo.name} should move", moves(demo))
+        }
+    }
+
+    @Test fun pausingStopsThePictureAndSlowMotionKeepsItGoing() {
+        show()
+        val demo = Demo.of(ExerciseCatalog.byId("swing")!!)
+        open(demo)
+        compose.onNodeWithText("Pause demo").performClick()
+        compose.waitForIdle()
+        SystemClock.sleep(500)
+        assertTrue("a paused demo must stand still", !moves(demo))
+        compose.onNodeWithText("1×").performClick()
+        compose.onNodeWithText("Play demo").performClick()
+        compose.onNodeWithText("0.5×").assertIsDisplayed()
+        assertTrue(moves(demo))
+    }
+
+    @Test fun wingsMirrorThePicture() {
+        show()
+        open(Demo.cutInside)
+        compose.onNodeWithText("Pause demo").performClick()
+        compose.waitForIdle()
+        SystemClock.sleep(500)
+        val left = picture(Demo.cutInside)
+        compose.onNodeWithText("Right wing").performClick()
+        compose.waitForIdle()
+        SystemClock.sleep(500)
+        val right = picture(Demo.cutInside)
+        val flipped = Bitmap.createBitmap(right, 0, 0, right.width, right.height, android.graphics.Matrix().apply { setScale(-1f, 1f) }, false)
+        assertTrue("the wings must differ", difference(left, right) > 200)
+        assertTrue("the right wing must be the left one mirrored", difference(left, flipped) < difference(left, right) / 4)
+    }
+
+    private fun show() = compose.setContent { FootyOsTheme { DemoPlayer(shown.value) } }
+
+    private fun open(demo: Demo) {
+        compose.runOnIdle { shown.value = demo }
+        compose.onNodeWithContentDescription("Demonstration: ${demo.name}").assertIsDisplayed()
+        compose.waitUntil(15_000) { compose.onAllNodesWithText("Loading demo…").fetchSemanticsNodes().isEmpty() }
+        SystemClock.sleep(1_000)
+        val folder = File(InstrumentationRegistry.getInstrumentation().targetContext.getExternalFilesDir(null), "viewer-review").apply { mkdirs() }
+        File(folder, "${demo.name.lowercase().replace(Regex("[^a-z0-9]+"), "_")}.png").outputStream().use { screen().compress(Bitmap.CompressFormat.PNG, 100, it) }
+    }
+
+    /** Looks several times, because every movement has moments of stillness. */
+    private fun moves(demo: Demo): Boolean {
+        val first = picture(demo)
+        return (1..6).any { SystemClock.sleep(500); difference(first, picture(demo)) > 200 }
+    }
+
+    private fun screen(): Bitmap {
+        val shot = InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot()
+        return shot.copy(Bitmap.Config.ARGB_8888, false).also { shot.recycle() }
+    }
+
+    /** The middle of the clip only, so that buttons and the clock never count as movement. */
+    private fun picture(demo: Demo): Bitmap {
+        val node = compose.onNodeWithContentDescription("Demonstration: ${demo.name}").fetchSemanticsNode()
+        val at = node.positionOnScreen
+        val inset = node.size.width / 20
+        return Bitmap.createBitmap(screen(), at.x.toInt() + inset, at.y.toInt() + inset, node.size.width - 2 * inset, node.size.height - 2 * inset)
+    }
+
+    private fun difference(a: Bitmap, b: Bitmap): Int {
+        fun pixels(bitmap: Bitmap) = IntArray(bitmap.width * bitmap.height).also { bitmap.getPixels(it, 0, bitmap.width, 0, 0, bitmap.width, bitmap.height) }
+        val before = pixels(a)
+        val after = pixels(b)
+        return before.indices.count { i -> listOf(16, 8, 0).sumOf { abs(((before[i] shr it) and 255) - ((after[i] shr it) and 255)) } > 45 }
+    }
+}
