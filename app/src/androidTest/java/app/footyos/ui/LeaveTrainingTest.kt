@@ -30,6 +30,11 @@ class LeaveTrainingTest {
         fun follow(page: String) = appContext.startActivity(link(page).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP))
 
         ActivityScenario.launch<MainActivity>(link("training")).use { app ->
+            // The test library knows its activity by the link that started it. The app keeps the last
+            // link it was sent, so after a link to Today the library hears nothing more of it: not
+            // that it is in front again, and not that it has closed.
+            lateinit var first: Intent
+            app.onActivity { first = it.intent }
             repeat(3) {
                 // The player may still be open from the round before. Until it shows, the list of the
                 // session is there, and its button takes a tap once the logged sets are read.
@@ -50,8 +55,10 @@ class LeaveTrainingTest {
             follow("today")
             waitFor("Today, with or without a question first") { !Screen.tapNow("Leave") && Screen.reading(ON_TODAY) != null }
 
-            assertEquals(Lifecycle.State.RESUMED, app.state)
             app.onActivity {
+                // So the activity says itself where it stands, and has its first link back for the library to close it by.
+                it.intent = first
+                assertEquals(Lifecycle.State.RESUMED, it.lifecycle.currentState)
                 assertEquals("the screen must be able to turn off", 0, it.window.attributes.flags and WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
                 assertFalse("nothing may still hold the screen on", holdsScreenOn(it.window.decorView))
             }

@@ -25,6 +25,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.zIndex
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.footyos.data.FoodToday
 import app.footyos.data.NutritionRepository
@@ -62,7 +63,11 @@ internal fun TrainPage(
 ) {
     val picked = if (page == Destination.Soccer) SessionKind.Ball else gym
     Column(Modifier.fillMaxSize()) {
-        if (!fullScreen) TrainSwitch(picked, onPick, Modifier.padding(horizontal = Space.x16, vertical = Space.x8))
+        // In front of the session, though nothing of it is drawn over the switch. A button of the session
+        // that has scrolled halfway out under the switch still takes touches a little above the edge it
+        // is cut at, and what lies behind counts as covered there: a screen reader then gets a segment
+        // that is less than 48 dp high.
+        if (!fullScreen) TrainSwitch(picked, onPick, Modifier.zIndex(1f).padding(horizontal = Space.x16, vertical = Space.x8))
         if (picked == SessionKind.Ball) {
             FootballScreen(onMatch)
         } else {
