@@ -36,10 +36,19 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
+/** How the Food page asks for a meal to be added: with the camera, from the phone's pictures, or by typing. */
+internal enum class MealStart { Camera, Gallery, Type }
+
+/**
+ * [start] is done once as the card opens, as if its own button had been pressed, and
+ * [onStarted] then tells the caller to forget it, so that turning the phone doesn't do it again.
+ */
 @Composable
 internal fun MealPhotoCard(
     geminiKeys: GeminiKeyStore,
     geminiAnalysis: GeminiAnalysis,
+    start: MealStart? = null,
+    onStarted: () -> Unit = {},
     onSave: suspend (MealEntryEntity, app.footyos.data.local.MealEstimateEntity?) -> Unit,
 ) {
     val scope = rememberCoroutineScope()
@@ -177,25 +186,36 @@ internal fun MealPhotoCard(
         val name = selected
         if (name != null) value = withContext(Dispatchers.IO) { runCatching { photos.preview(name) }.getOrNull() }
     }
+    fun takePhoto() {
+        error = null
+        try {
+            val file = photos.create()
+            pending = file.name
+            camera.launch(photos.uri(file.name))
+        } catch (_: Exception) {
+            photos.delete(pending)
+            pending = null
+            error = "Could not open the camera. Check that a camera app is available and try again."
+        }
+    }
+    fun choosePhoto() {
+        try { gallery.launch("image/*") }
+        catch (_: Exception) { error = "Could not open the photo picker." }
+    }
+    LaunchedEffect(start) {
+        when (start) {
+            null -> return@LaunchedEffect
+            MealStart.Camera -> if (pending == null && !busy) takePhoto()
+            MealStart.Gallery -> if (pending == null && !busy) choosePhoto()
+            MealStart.Type -> manualExpanded = true
+        }
+        onStarted()
+    }
     Card(Modifier.fillMaxWidth(), colors = androidx.compose.material3.CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
         Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Button(modifier = Modifier.fillMaxWidth(), enabled = pending == null && !busy, onClick = {
-                error = null
-                try {
-                    val file = photos.create()
-                    pending = file.name
-                    camera.launch(photos.uri(file.name))
-                } catch (_: Exception) {
-                    photos.delete(pending)
-                    pending = null
-                    error = "Could not open the camera. Check that a camera app is available and try again."
-                }
-            }) { Text(if (selected == null) "Take meal photo" else "Retake photo") }
+            Button(modifier = Modifier.fillMaxWidth(), enabled = pending == null && !busy, onClick = ::takePhoto) { Text(if (selected == null) "Take meal photo" else "Retake photo") }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            TextButton(enabled = pending == null && !busy, onClick = {
-                try { gallery.launch("image/*") }
-                catch (_: Exception) { error = "Could not open the photo picker." }
-            }) { Text("Choose photo") }
+            TextButton(enabled = pending == null && !busy, onClick = ::choosePhoto) { Text("Choose photo") }
             TextButton(enabled = !busy, onClick = { manualExpanded = !manualExpanded }) {
                 Text(if (manualExpanded) "Manual meal ▴" else "Manual meal ▾")
             }
@@ -303,19 +323,5 @@ internal fun MealPhotoCard(
             error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
 
         }
-    }
-}
-
-@Composable
-internal fun SavedMealPhoto(name: String) {
-    val context = LocalContext.current
-    var expanded by rememberSaveable(name) { mutableStateOf(false) }
-    TextButton(onClick = { expanded = !expanded }) { Text(if (expanded) "Hide photo" else "View photo") }
-    if (expanded) {
-        val bitmap by produceState<Bitmap?>(null, name) {
-            value = withContext(Dispatchers.IO) { runCatching { MealPhotos(context).preview(name) }.getOrNull() }
-        }
-        bitmap?.let { Image(it.asImageBitmap(), "Saved meal", Modifier.fillMaxWidth().heightIn(max = 240.dp)) }
-            ?: Text("Photo unavailable or expired. Nutrition details are retained.")
     }
 }
