@@ -177,7 +177,6 @@ private fun Page(
             fullScreen = fullScreen,
             onFullScreen = onFullScreen,
             training = container.trainingRepository,
-            matches = container.matchRepository,
             messages = messages,
             onMatch = { open(Destination.Match) },
         )

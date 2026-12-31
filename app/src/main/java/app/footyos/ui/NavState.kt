@@ -2,6 +2,7 @@ package app.footyos.ui
 
 import app.footyos.domain.PlanDay
 import app.footyos.domain.SessionKind
+import app.footyos.domain.TrainRules
 import app.footyos.domain.WeekPlan
 import java.time.DayOfWeek
 
@@ -68,6 +69,6 @@ internal val GymKinds = setOf(SessionKind.Power, SessionKind.Upper)
 internal fun firstSession(day: DayOfWeek, kinds: Collection<SessionKind>): PlanDay =
     (0L..6L).map { WeekPlan.on(day.plus(it)) }.first { it.kind in kinds }
 
-/** The page the Train tab starts on: the one for [day]'s session, or for the next session it holds. */
+/** The page the Train tab starts on: the one for the session that [TrainRules.opensOn] names for [day]. */
 internal fun trainPageOn(day: DayOfWeek): Destination =
-    if (firstSession(day, TrainKinds).kind == SessionKind.Ball) Destination.Soccer else Destination.Training
+    if (TrainRules.opensOn(day) == SessionKind.Ball) Destination.Soccer else Destination.Training

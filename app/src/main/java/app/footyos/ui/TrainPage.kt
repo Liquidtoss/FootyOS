@@ -18,6 +18,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -26,18 +27,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.Role
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import app.footyos.data.MatchRepository
 import app.footyos.data.TrainingRepository
 import app.footyos.data.local.PerformanceTestEntity
-import app.footyos.domain.ExerciseCatalog
 import app.footyos.domain.Limits
 import app.footyos.domain.SessionKind
 import app.footyos.football.FootballScreen
-import app.footyos.training.TrainingSession
+import app.footyos.training.TrainingScreen
 import app.footyos.ui.components.DecimalField
 import app.footyos.ui.components.Messages
-import app.footyos.ui.components.ScreenColumn
 import app.footyos.ui.components.SectionCard
 import app.footyos.ui.theme.LocalFootyColors
 import app.footyos.ui.theme.QuietButton
@@ -61,14 +58,20 @@ internal fun TrainPage(
     fullScreen: Boolean,
     onFullScreen: (Boolean) -> Unit,
     training: TrainingRepository,
-    matches: MatchRepository,
     messages: Messages,
     onMatch: () -> Unit,
 ) {
     val picked = if (page == Destination.Soccer) SessionKind.Ball else gym
     Column(Modifier.fillMaxSize()) {
         if (!fullScreen) TrainSwitch(picked, onPick, Modifier.padding(horizontal = Space.x16, vertical = Space.x8))
-        if (picked == SessionKind.Ball) FootballScreen(matches, onMatch) else GymSession(picked, training, messages, onFullScreen)
+        if (picked == SessionKind.Ball) {
+            FootballScreen(onMatch)
+        } else {
+            // Each gym session keeps its own place: what is open in one doesn't carry over to the other.
+            key(picked) {
+                TrainingScreen(picked, training, onFullScreen) { UnderTheExercises(training, messages) }
+            }
+        }
     }
 }
 
@@ -112,24 +115,13 @@ private fun shortDay(kind: SessionKind): String =
     firstSession(DayOfWeek.MONDAY, listOf(kind)).day.getDisplayName(TextStyle.SHORT, Locale.getDefault())
 
 /**
- * The gym session of [kind] as the old Training screen showed it, without that screen's own
- * heading and day chips, which the switch replaces. It stands here until the gym session is
- * rebuilt. A guided exercise that starts or stops is reported through [onFullScreen].
+ * What the old Training screen showed under its session and the new list has no place for yet:
+ * Friday's recovery note and the sprint test form. They stand here until each has its new home.
  */
 @Composable
-private fun GymSession(kind: SessionKind, repository: TrainingRepository, messages: Messages, onFullScreen: (Boolean) -> Unit) {
-    val workouts = remember(repository) { repository.workouts }.collectAsStateWithLifecycle(initialValue = null).value ?: return
-    val today = LocalDate.now()
-    val ids = if (kind == SessionKind.Upper) ExerciseCatalog.monday else ExerciseCatalog.wednesday
-    ScreenColumn {
-        TrainingSession(
-            exercises = ids.mapNotNull(ExerciseCatalog::byId),
-            completed = workouts.filter { it.date == today.toString() && it.sets > 0 }.map { it.exerciseId }.toSet(),
-            history = workouts,
-            onSave = repository::saveWorkout,
-            onSessionActive = onFullScreen,
-        )
-        if (today.dayOfWeek == DayOfWeek.FRIDAY) {
+private fun UnderTheExercises(repository: TrainingRepository, messages: Messages) {
+    Column(verticalArrangement = Arrangement.spacedBy(Space.x16)) {
+        if (LocalDate.now().dayOfWeek == DayOfWeek.FRIDAY) {
             SectionCard("Recovery") { Text("30–60 min easy walking pad + ~10 min mobility. No hard HIIT, sprinting, or heavy vest walking.") }
         }
         SprintTest(repository, messages)

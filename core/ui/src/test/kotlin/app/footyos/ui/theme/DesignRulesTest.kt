@@ -212,7 +212,6 @@ class DesignRulesTest {
             "feature/nutrition/src/main/kotlin/app/footyos/nutrition/MealPhotoCard.kt",
             "feature/nutrition/src/main/kotlin/app/footyos/nutrition/NutritionScreen.kt",
             "feature/progress/src/main/kotlin/app/footyos/progress/WeightChart.kt",
-            "feature/training/src/main/kotlin/app/footyos/training/TrainingScreen.kt",
             "feature/training/src/main/kotlin/app/footyos/training/TrainingSession.kt",
         )
     }

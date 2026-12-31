@@ -33,6 +33,12 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
+/**
+ * One session, an exercise at a time. Whoever has already asked how to go through it says so
+ * with [guidedOnly]: true for the guided timer, false for plain logging. The choice between the
+ * two is then left out here and the stored one stays as it is. [startAt] is the exercise to
+ * open on. With the guided timer chosen, its setup countdown starts at once.
+ */
 @Composable
 fun TrainingSession(
     exercises: List<Exercise>,
@@ -40,11 +46,14 @@ fun TrainingSession(
     history: List<WorkoutEntryEntity>,
     onSave: suspend (WorkoutEntryEntity) -> Unit,
     onSessionActive: (Boolean) -> Unit,
+    guidedOnly: Boolean? = null,
+    startAt: String? = null,
 ) {
     val context = LocalContext.current
     val preferences = remember { context.getSharedPreferences("training", 0) }
-    var guided by rememberSaveable { mutableStateOf(preferences.getBoolean("guided", true)) }
-    var selectedId by rememberSaveable(exercises.map { it.id }) { mutableStateOf(exercises.first().id) }
+    var guided by rememberSaveable { mutableStateOf(guidedOnly ?: preferences.getBoolean("guided", true)) }
+    val firstId = exercises.firstOrNull { it.id == startAt }?.id ?: exercises.first().id
+    var selectedId by rememberSaveable(exercises.map { it.id }) { mutableStateOf(firstId) }
     val exercise = exercises.firstOrNull { it.id == selectedId } ?: exercises.first()
     val exerciseAnchor = remember { BringIntoViewRequester() }
     LaunchedEffect(exercise.id) { exerciseAnchor.bringIntoView() }
@@ -57,7 +66,7 @@ fun TrainingSession(
     var logging by remember { mutableStateOf(false) }
     var result by rememberSaveable { mutableStateOf("") }
     var records by remember { mutableStateOf(false) }
-    var startNextId by rememberSaveable { mutableStateOf("") }
+    var startNextId by rememberSaveable { mutableStateOf(if (guidedOnly == true && startAt != null) firstId else "") }
     var lastSavedId by rememberSaveable { mutableStateOf("") }
     val savedIds = completed + listOf(lastSavedId).filter { it.isNotBlank() }
     val count = exercises.count { it.id in savedIds }
@@ -68,7 +77,7 @@ fun TrainingSession(
         menu = false
     }
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        if (!active) {
+        if (!active && guidedOnly == null) {
             SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
                 listOf("Guided", "Simple").forEachIndexed { mode, label ->
                     SegmentedButton(
@@ -161,7 +170,7 @@ fun TrainingSession(
 }
 
 @Composable
-private fun TrainingHistoryDialog(exercise: Exercise, entries: List<WorkoutEntryEntity>, onDismiss: () -> Unit) {
+internal fun TrainingHistoryDialog(exercise: Exercise, entries: List<WorkoutEntryEntity>, onDismiss: () -> Unit) {
     val history = TrainingRecords.history(exercise.id, entries)
     AlertDialog(onDismissRequest = onDismiss, title = { Text("Personal bests") },
         text = { Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {

@@ -1,90 +1,274 @@
 package app.footyos.training
 
-import androidx.compose.animation.AnimatedVisibility
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
-import androidx.compose.material3.Button
-import androidx.compose.material3.FilterChip
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.unit.dp
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.viewmodel.compose.viewModel
 import app.footyos.data.TrainingRepository
+import app.footyos.data.local.WorkoutEntryEntity
+import app.footyos.domain.Exercise
 import app.footyos.domain.ExerciseCatalog
-import app.footyos.domain.Limits
-import app.footyos.ui.components.DecimalField
-import app.footyos.ui.components.Messages
-import app.footyos.ui.components.PageHeading
-import app.footyos.ui.components.ScreenColumn
-import app.footyos.ui.components.SectionCard
-import java.time.DayOfWeek
+import app.footyos.domain.SessionKind
+import app.footyos.domain.TrainRules
+import app.footyos.domain.TrainingRecords
+import app.footyos.domain.WeekPlan
+import app.footyos.ui.components.ExerciseReferenceDialog
+import app.footyos.ui.components.ExerciseStill
+import app.footyos.ui.components.FigureCredit
+import app.footyos.ui.components.Load
+import app.footyos.ui.components.loadState
+import app.footyos.ui.theme.IconChip
+import app.footyos.ui.theme.LeaveDialog
+import app.footyos.ui.theme.Loaded
+import app.footyos.ui.theme.LocalFootyColors
+import app.footyos.ui.theme.MainButton
+import app.footyos.ui.theme.QuietButton
+import app.footyos.ui.theme.Space
 import java.time.LocalDate
+import java.time.format.TextStyle
+import java.util.Locale
 
+/**
+ * One gym session, [kind] being Upper or Power: its exercises in order, each with a picture,
+ * its sets and reps and the load it was last done with. A tap on an exercise shows how it is
+ * done, and from there its personal bests. The main button goes through the session with the
+ * guided timer, "Just log" without it.
+ *
+ * [onSessionActive] hears when a guided exercise starts and stops running. [below] is drawn
+ * under the list, for whatever else belongs on the page.
+ */
 @Composable
-fun TrainingScreen(repository: TrainingRepository, messages: Messages) {
-    val viewModel = viewModel { TrainingViewModel(repository) }
-    val workouts = viewModel.workouts.collectAsStateWithLifecycle().value ?: return
-    val day = DayOfWeek.from(LocalDate.now())
-    var upperBody by rememberSaveable { mutableStateOf(day == DayOfWeek.MONDAY) }
-    var sessionActive by remember { mutableStateOf(false) }
-    val ids = if (upperBody) ExerciseCatalog.monday else ExerciseCatalog.wednesday
+fun TrainingScreen(
+    kind: SessionKind,
+    repository: TrainingRepository,
+    onSessionActive: (Boolean) -> Unit,
+    below: @Composable () -> Unit = {},
+) {
+    val scope = rememberCoroutineScope()
+    val workouts by remember(repository) { repository.workouts.loadState(scope) }.collectAsStateWithLifecycle()
+    var today by remember { mutableStateOf(LocalDate.now().toString()) }
+    // The day can change while the screen is out of sight, and with it what counts as done.
+    LifecycleResumeEffect(Unit) {
+        today = LocalDate.now().toString()
+        onPauseOrDispose { }
+    }
+    val upper = kind == SessionKind.Upper
+    val plan = remember(upper) { WeekPlan.days.first { it.kind == if (upper) SessionKind.Upper else SessionKind.Power } }
+    val exercises = remember(upper) { (if (upper) ExerciseCatalog.monday else ExerciseCatalog.wednesday).mapNotNull(ExerciseCatalog::byId) }
 
-    ScreenColumn {
-        PageHeading("Built for the pitch", "TRAINING")
-        if (!sessionActive) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            FilterChip(enabled = !sessionActive, selected = upperBody, onClick = { upperBody = true }, label = { Text("Monday · Upper") })
-            FilterChip(enabled = !sessionActive, selected = !upperBody, onClick = { upperBody = false }, label = { Text("Wednesday · Power") })
-        }
-        TrainingSession(
-            exercises = ids.mapNotNull(ExerciseCatalog::byId),
-            completed = workouts.filter { it.date == LocalDate.now().toString() && it.sets > 0 }.map { it.exerciseId }.toSet(),
-            history = workouts,
-            onSave = viewModel::saveWorkout,
-            onSessionActive = { sessionActive = it },
+    var way by rememberSaveable { mutableStateOf(Way.List) }
+    // The exercise a session opens on, fixed when it starts so that logging doesn't move it.
+    var startAt by rememberSaveable { mutableStateOf<String?>(null) }
+    // True while a guided exercise runs, when leaving would stop its timer.
+    var running by remember { mutableStateOf(false) }
+    var asking by remember { mutableStateOf(false) }
+    var openId by rememberSaveable { mutableStateOf<String?>(null) }
+    var records by rememberSaveable { mutableStateOf(false) }
+
+    // Both stay null until the logged sets are read.
+    val all = (workouts as? Load.Ready)?.value
+    val done = remember(all, today) { all?.filter { it.date == today && it.sets > 0 }?.map { it.exerciseId }?.toSet() }
+    val rows = remember(exercises, all, done) { if (all == null || done == null) null else exercises.map { rowOf(it, all, done) } }
+
+    fun start(next: Way) {
+        // The first exercise still open today, or the first of all once every one is logged.
+        startAt = exercises.firstOrNull { it.id !in done.orEmpty() }?.id ?: exercises.firstOrNull()?.id
+        way = next
+    }
+
+    fun leave() {
+        if (running) asking = true else way = Way.List
+    }
+
+    if (way == Way.List || all == null || done == null) {
+        ExerciseList(
+            title = plan.title,
+            // English like the rest of the app's words, whatever language the phone is set to.
+            day = plan.day.getDisplayName(TextStyle.FULL, Locale.ENGLISH),
+            rows = rows,
+            failed = workouts is Load.Failed,
+            onOpen = { openId = it.id },
+            onGuided = { start(Way.Guided) },
+            onLog = { start(Way.Log) },
+            below = below,
         )
-        if (day == DayOfWeek.FRIDAY) {
-            SectionCard("Recovery") { Text("30–60 min easy walking pad + ~10 min mobility. No hard HIIT, sprinting, or heavy vest walking.") }
+    } else {
+        // Back returns to the list first. Only from there does it leave the page.
+        BackHandler { leave() }
+        Column(Modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState()).padding(horizontal = Space.x16)) {
+            IconChip(Icons.AutoMirrored.Filled.ArrowBack, "Back to the exercises", ::leave, Modifier.padding(vertical = Space.x8))
+            TrainingSession(
+                exercises = exercises,
+                completed = done,
+                history = all,
+                onSave = repository::saveWorkout,
+                onSessionActive = {
+                    running = it
+                    onSessionActive(it)
+                },
+                guidedOnly = way == Way.Guided,
+                startAt = startAt,
+            )
+            Spacer(Modifier.height(Space.x16))
         }
-        PerformanceEntry(viewModel, messages)
+    }
+
+    val open = exercises.firstOrNull { it.id == openId }
+    if (open != null && all != null) {
+        if (records) {
+            // Closing the bests leads back to the exercise they were opened from.
+            TrainingHistoryDialog(open, all) { records = false }
+        } else {
+            ExerciseReferenceDialog(open, onRecords = { records = true }) { openId = null }
+        }
+    }
+    if (asking) {
+        LeaveDialog(
+            onStay = { asking = false },
+            onLeave = {
+                asking = false
+                way = Way.List
+            },
+            title = "Leave this exercise?",
+            detail = "Its timer stops here. Sets you already logged stay saved.",
+        )
     }
 }
 
+/** How the page is being used: reading the list, or going through the session with the timer or without it. */
+private enum class Way { List, Guided, Log }
+
+/** What one row of the list says about its exercise. */
+private class ExerciseRow(val exercise: Exercise, val setsAndReps: String, val lastLoad: String, val doneToday: Boolean)
+
+private fun rowOf(exercise: Exercise, entries: List<WorkoutEntryEntity>, done: Set<String>): ExerciseRow {
+    // The newest entry that had a load. A set done without one in between doesn't hide it.
+    val load = TrainingRecords.history(exercise.id, entries).firstNotNullOfOrNull { entry -> entry.loadLb?.takeIf { it > 0.0 } }
+    return ExerciseRow(
+        exercise = exercise,
+        // "3 × 8–12 a side" reads better in a line of text than the catalogue's "/ side".
+        setsAndReps = exercise.prescription.replace(" / ", " a "),
+        lastLoad = TrainRules.lastLoad(load),
+        doneToday = exercise.id in done,
+    )
+}
+
+/** The list itself. [rows] is null until the logged sets are read, and stays so when [failed]. */
 @Composable
-private fun PerformanceEntry(viewModel: TrainingViewModel, messages: Messages) {
-    var expanded by rememberSaveable { mutableStateOf(false) }
-    var s10 by remember { mutableStateOf("") }
-    var s20 by remember { mutableStateOf("") }
-    var s30 by remember { mutableStateOf("") }
-    var jump by remember { mutableStateOf("") }
-    SectionCard("Performance test • every 4–6 weeks") {
-        TextButton(onClick = { expanded = !expanded }) { Text(if (expanded) "Close test" else "Record sprint & jump results") }
-        AnimatedVisibility(expanded) {
-          Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        DecimalField("10 m sprint (s)", s10) { s10 = it }
-        DecimalField("20 m sprint (s)", s20) { s20 = it }
-        DecimalField("30 m sprint (s)", s30) { s30 = it }
-        DecimalField("Broad jump (cm)", jump) { jump = it }
-        val sprints = listOf(s10, s20, s30)
-        val valid = (sprints + jump).any { it.isNotBlank() } &&
-            sprints.all { it.isBlank() || it.toDoubleOrNull()?.let { s -> s in Limits.sprintSeconds } == true } &&
-            (jump.isBlank() || jump.toDoubleOrNull()?.let { cm -> cm in Limits.jumpCm } == true)
-        if (!valid) Text("Fill in at least one result. Sprints take 0.5 to 30 seconds, jumps are 20 to 400 cm.", style = MaterialTheme.typography.bodySmall)
-        Button(enabled = valid, onClick = {
-            messages.confirm("Performance test saved") {
-                viewModel.savePerformance(s10.toDoubleOrNull(), s20.toDoubleOrNull(), s30.toDoubleOrNull(), jump.toDoubleOrNull())
-                s10 = ""; s20 = ""; s30 = ""; jump = ""; expanded = false
+private fun ExerciseList(
+    title: String,
+    day: String,
+    rows: List<ExerciseRow>?,
+    failed: Boolean,
+    onOpen: (Exercise) -> Unit,
+    onGuided: () -> Unit,
+    onLog: () -> Unit,
+    below: @Composable () -> Unit,
+) {
+    val colors = LocalFootyColors.current
+    val state: Load<List<ExerciseRow>> = rows?.let { Load.Ready(it) } ?: if (failed) Load.Failed else Load.Waiting
+    // The keyboard of anything typed in under the list pushes the buttons up with it.
+    Column(Modifier.fillMaxSize().imePadding()) {
+        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = Space.x16)) {
+            Text(
+                title,
+                Modifier.padding(top = Space.x8).semantics { heading() },
+                style = MaterialTheme.typography.headlineLarge,
+                color = colors.ink,
+            )
+            Text(
+                // The count joins the day once it is known, so the line keeps its place meanwhile.
+                if (rows == null) day else "$day, ${rows.count { it.doneToday }} of ${rows.size} done",
+                style = MaterialTheme.typography.bodyLarge,
+                color = colors.ink,
+            )
+            Spacer(Modifier.height(Space.x16))
+            Loaded(state) { loaded ->
+                Column {
+                    loaded.forEach { row -> ExerciseLine(row) { onOpen(row.exercise) } }
+                    // The pictures are of the same figure as the clips, so they carry its credit.
+                    Box(Modifier.padding(top = Space.x16)) { FigureCredit() }
+                }
             }
-        }) { Text("Save test") }
-          }
+            Spacer(Modifier.height(Space.x24))
+            below()
+            Spacer(Modifier.height(Space.x16))
+        }
+        // Below the list and outside its scrolling, where a thumb reaches them at any scroll position.
+        Row(Modifier.padding(Space.x16).height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(Space.x8)) {
+            QuietButton("Just log", onLog, Modifier.fillMaxHeight(), enabled = rows != null)
+            MainButton("Start guided", onGuided, Modifier.weight(1f), enabled = rows != null)
+        }
+    }
+}
+
+/** One exercise: its picture, its name over its sets and reps, and the load it was last done with. */
+@Composable
+private fun ExerciseLine(row: ExerciseRow, onOpen: () -> Unit) {
+    val colors = LocalFootyColors.current
+    val shape = MaterialTheme.shapes.small
+    val touches = remember { MutableInteractionSource() }
+    val pressed by touches.collectIsPressedAsState()
+    val focused by touches.collectIsFocusedAsState()
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clip(shape)
+            // A row is too wide to sink like a button. It takes the quiet fill while a finger is on it, with no ripple.
+            .then(if (pressed) Modifier.background(colors.quiet) else Modifier)
+            .then(if (focused) Modifier.border(Space.x4, colors.ink, shape) else Modifier)
+            .clickable(interactionSource = touches, indication = null, onClickLabel = "see how it is done", role = Role.Button, onClick = onOpen)
+            .padding(vertical = Space.x4),
+        horizontalArrangement = Arrangement.spacedBy(Space.x16),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        ExerciseStill(row.exercise)
+        Column(Modifier.weight(1f)) {
+            Text(row.exercise.name, style = MaterialTheme.typography.titleMedium, color = colors.ink)
+            Text(row.setsAndReps, style = MaterialTheme.typography.bodyMedium, color = colors.mute)
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(Space.x4), verticalAlignment = Alignment.CenterVertically) {
+            if (row.doneToday) Icon(Icons.Filled.Check, contentDescription = "done today", modifier = Modifier.size(Space.x16), tint = colors.ink)
+            Text(row.lastLoad, style = MaterialTheme.typography.bodyMedium, color = colors.mute, maxLines = 1)
         }
     }
 }

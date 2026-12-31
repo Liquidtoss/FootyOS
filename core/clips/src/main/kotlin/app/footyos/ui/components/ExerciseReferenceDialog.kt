@@ -16,9 +16,14 @@ import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.unit.dp
 import app.footyos.domain.Exercise
 
+/**
+ * How [exercise] is done: its clip, what to watch for and a longer video elsewhere.
+ * With [onRecords] it also has a button that leads to the exercise's personal bests.
+ */
 @Composable
 fun ExerciseReferenceDialog(
     exercise: Exercise,
+    onRecords: (() -> Unit)? = null,
     onDismiss: () -> Unit,
 ) {
     val uriHandler = LocalUriHandler.current
@@ -33,6 +38,9 @@ fun ExerciseReferenceDialog(
             ) {
                 ExerciseDemo(exercise)
                 Text(exercise.prescription, color = MaterialTheme.colorScheme.primary)
+                if (onRecords != null) {
+                    OutlinedButton(onClick = onRecords, modifier = Modifier.fillMaxWidth()) { Text("Personal bests and history") }
+                }
                 Text("Form cues", style = MaterialTheme.typography.titleSmall)
                 exercise.cues.forEach { Text("• $it") }
                 Text("Avoid", style = MaterialTheme.typography.titleSmall)

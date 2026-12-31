@@ -11,6 +11,12 @@ class DemoTest {
         assertEquals(clips.size, clips.toSet().size)
     }
 
+    @Test fun everyExerciseHasItsOwnStill() {
+        val stills = ExerciseCatalog.exercises.map { Demo.of(it).still }
+        assertEquals(emptyList<String>(), ExerciseCatalog.exercises.filter { Demo.of(it).still == null }.map { it.id })
+        assertEquals(stills.size, stills.toSet().size)
+    }
+
     @Test fun aMovementOpensOnItsFirstAngle() {
         assertEquals(Demo.cutInside.clip, Demo.cutInside.clips.first())
     }
