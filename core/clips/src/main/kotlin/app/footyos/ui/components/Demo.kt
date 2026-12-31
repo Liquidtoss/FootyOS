@@ -13,7 +13,13 @@ class Demo private constructor(
     internal val muscles: String? = null,
     /** The clip shows the right wing. The left wing sees it mirrored. */
     internal val hasWings: Boolean = false,
+    /** Every view of the movement, starting with [clip]. Empty when there is only one. */
+    internal val angles: List<Angle> = emptyList(),
 ) {
+    internal class Angle(val label: String, @param:RawRes val clip: Int)
+
+    internal val clips: List<Int> get() = if (angles.isEmpty()) listOf(clip) else angles.map { it.clip }
+
     companion object {
         val bodyFeint = Demo(
             "Body feint, outside burst", R.raw.body_feint_burst,
@@ -21,9 +27,10 @@ class Demo private constructor(
             hasWings = true,
         )
         val cutInside = Demo(
-            "Show outside, cut inside", R.raw.show_outside_cut_inside,
-            "Take the ball outside to sell it. Cut it back inside with the inside of your outside foot, then accelerate.",
+            "Show outside, cut inside", CUT_INSIDE_CLIP,
+            "Take the ball outside to sell it. Cut it inside, across the front of your body, with the inside of your outside foot. Then accelerate.",
             hasWings = true,
+            angles = CUT_INSIDE_ANGLES,
         )
         val stopStart = Demo(
             "Stop, start, explode", R.raw.stop_start_explode,

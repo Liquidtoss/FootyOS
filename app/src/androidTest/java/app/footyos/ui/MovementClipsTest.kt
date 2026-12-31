@@ -4,6 +4,7 @@ import android.graphics.Bitmap
 import android.os.SystemClock
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -17,6 +18,7 @@ import app.footyos.ui.theme.FootyOsTheme
 import java.io.File
 import kotlin.math.abs
 import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeTrue
 import org.junit.Rule
 import org.junit.Test
 
@@ -56,6 +58,21 @@ class MovementClipsTest {
         assertTrue(moves(demo))
     }
 
+    @Test fun everyAngleOfTheCutInsidePlaysAndKeepsTheWing() {
+        show()
+        open(Demo.cutInside)
+        assumeTrue("built without the private clips", compose.onAllNodesWithText("Front 2").fetchSemanticsNodes().isNotEmpty())
+        compose.onNodeWithText("Right wing").performClick()
+        for (angle in listOf("Front 2", "Front 3", "Behind", "Front")) {
+            compose.onNodeWithText(angle).performClick()
+            compose.onNodeWithText(angle).assertIsSelected()
+            settle("cut_inside_$angle")
+            compose.onNodeWithText("Retry demo").assertDoesNotExist()
+            compose.onNodeWithText("Right wing").assertIsSelected()
+            assertTrue("$angle should move", moves(Demo.cutInside))
+        }
+    }
+
     @Test fun wingsMirrorThePicture() {
         show()
         open(Demo.cutInside)
@@ -77,10 +94,15 @@ class MovementClipsTest {
     private fun open(demo: Demo) {
         compose.runOnIdle { shown.value = demo }
         compose.onNodeWithContentDescription("Demonstration: ${demo.name}").assertIsDisplayed()
+        settle(demo.name)
+    }
+
+    /** Waits for the first picture, then photographs the screen. */
+    private fun settle(name: String) {
         compose.waitUntil(15_000) { compose.onAllNodesWithText("Loading demo…").fetchSemanticsNodes().isEmpty() }
         SystemClock.sleep(1_000)
         val folder = File(InstrumentationRegistry.getInstrumentation().targetContext.getExternalFilesDir(null), "viewer-review").apply { mkdirs() }
-        File(folder, "${demo.name.lowercase().replace(Regex("[^a-z0-9]+"), "_")}.png").outputStream().use { screen().compress(Bitmap.CompressFormat.PNG, 100, it) }
+        File(folder, "${name.lowercase().replace(Regex("[^a-z0-9]+"), "_")}.png").outputStream().use { screen().compress(Bitmap.CompressFormat.PNG, 100, it) }
     }
 
     /** Looks several times, because every movement has moments of stillness. */

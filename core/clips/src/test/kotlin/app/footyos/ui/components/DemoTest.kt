@@ -7,6 +7,11 @@ import org.junit.Test
 class DemoTest {
     @Test fun everyMovementHasItsOwnClip() {
         val demos = ExerciseCatalog.exercises.map(Demo::of) + listOf(Demo.bodyFeint, Demo.cutInside, Demo.stopStart)
-        assertEquals(demos.size, demos.map { it.clip }.toSet().size)
+        val clips = demos.flatMap { it.clips }
+        assertEquals(clips.size, clips.toSet().size)
+    }
+
+    @Test fun aMovementOpensOnItsFirstAngle() {
+        assertEquals(Demo.cutInside.clip, Demo.cutInside.clips.first())
     }
 }

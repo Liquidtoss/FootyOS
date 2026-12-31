@@ -3,6 +3,9 @@
 local.properties
 .DS_Store
 build/
+
+# Clips that must never be published. This repository is public.
+core/clips/private/
 *.iml
 *.jks
 *.keystore
