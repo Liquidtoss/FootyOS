@@ -1,17 +1,11 @@
 package app.footyos.ui
 
-import android.content.Intent
-import android.net.Uri
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
-import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.lifecycle.ViewModelProvider
-import androidx.test.platform.app.InstrumentationRegistry
-import app.footyos.FootyOsApplication
 import app.footyos.MainActivity
 import app.footyos.data.local.MealEntryEntity
 import app.footyos.data.local.MealEstimateEntity
@@ -25,29 +19,38 @@ import org.junit.Rule
 import org.junit.Test
 
 class BackAndConfirmTest {
-    @get:Rule val compose = createAndroidComposeRule<MainActivity>()
-    private val container
-        get() = (InstrumentationRegistry.getInstrumentation().targetContext.applicationContext as FootyOsApplication).container
+    @get:Rule(order = 0) val fresh = FreshData()
+    @get:Rule(order = 1) val compose = createAndroidComposeRule<MainActivity>()
 
-    private fun open(tab: String) = compose.onNodeWithText(tab, useUnmergedTree = true).performClick()
     private fun back() = compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
-    private fun awaitText(text: String) = compose.waitUntil(5_000) { compose.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty() }
 
     @Test fun backReturnsToTodayThenLeavesTheApp() {
-        open("Soccer")
-        awaitText("Own your wing")
-        compose.onNodeWithText("Own your wing").assertExists()
+        compose.awaitText(ON_TODAY)
+        // Back closes the week that lies over Today.
+        compose.onNode(described("Your week")).performClick()
+        compose.awaitText("Add to calendar")
         back()
-        awaitText("Your daily edge")
+        compose.awaitText(ON_TODAY)
+        // From another tab it leads to Today, and from there out of the app.
+        compose.openTab("Train")
+        compose.openTab("Ball")
+        compose.awaitText("Winger session")
+        back()
+        compose.awaitText(ON_TODAY)
         assertTrue(!compose.activity.isFinishing)
         compose.runOnUiThread { assertTrue(!compose.activity.onBackPressedDispatcher.hasEnabledCallbacks()) }
     }
 
     @Test fun savingAWeightSaysSo() {
-        awaitText("kg")
-        compose.onNodeWithText("kg").performScrollTo().performTextInput("81.2")
-        compose.onNodeWithText("Save").performScrollTo().performClick()
-        awaitText("Weight saved: 81.2 kg")
+        compose.awaitText(ON_TODAY)
+        compose.openTab("Progress")
+        compose.tap("Add a weigh-in")
+        compose.awaitText("Save weigh-in")
+        compose.onNode(described("Weight, kg")).reach().performTextInput("81.2")
+        compose.tap("Save weigh-in")
+        compose.awaitText("Weigh-in saved: 81.2 kg")
+        // The form has made way for the page it was opened from.
+        compose.awaitNode(button("Add a weigh-in"))
     }
 
     @Test fun deletedMealComesBackWholeWithUndo() {
@@ -57,16 +60,18 @@ class BackAndConfirmTest {
         runBlocking { container.nutrition.repository.saveMeal(meal, estimate) }
         fun meals() = runBlocking { container.nutrition.repository.meals(today).first() }
 
-        open("Nutrition")
-        awaitText("Undo stew")
-        compose.onNodeWithText("Meal details").performScrollTo().performClick()
-        compose.onNodeWithText("Delete meal").performScrollTo().performClick()
-        awaitText("Undo stew deleted")
+        compose.awaitText(ON_TODAY)
+        compose.openTab("Food")
+        // A tap on the meal opens it, and its delete button is in there.
+        compose.tap("Undo stew")
+        compose.tap("Delete meal")
+        compose.awaitText("Undo stew deleted")
         assertTrue(meals().none { it.id == meal.id })
         // Undo still works from another screen.
-        open("Today")
+        compose.openTab("Today")
+        compose.awaitText(ON_TODAY)
         compose.onNodeWithText("Undo").assertIsDisplayed().performClick()
-        compose.waitUntil(5_000) { meals().any { it.id == meal.id } }
+        compose.waitUntil(WAIT_MS) { meals().any { it.id == meal.id } }
         assertEquals(meal, meals().single { it.id == meal.id })
 
         val deletedAgain = runBlocking { container.nutrition.repository.deleteMeal(meal.id) }
@@ -74,31 +79,26 @@ class BackAndConfirmTest {
     }
 
     @Test fun aLinkIsFollowedOnceAndWorksAgain() {
-        val link = Intent(Intent.ACTION_VIEW, Uri.parse("footyos://open/soccer"))
-        fun follow() = compose.runOnUiThread {
-            val original = compose.activity.intent
-            InstrumentationRegistry.getInstrumentation().callActivityOnNewIntent(compose.activity, link)
-            // The test library finds its activity by the intent that started it.
-            compose.activity.intent = original
-        }
-        follow()
-        awaitText("Own your wing")
+        compose.awaitText(ON_TODAY)
+        compose.follow("soccer")
+        compose.awaitText("Winger session")
         back()
-        awaitText("Your daily edge")
-        follow()
-        awaitText("Own your wing")
+        compose.awaitText(ON_TODAY)
+        compose.follow("soccer")
+        compose.awaitText("Winger session")
     }
 
     @Test fun aSecondTapOnDeleteKeepsTheUndo() {
+        compose.awaitText(ON_TODAY)
         lateinit var messages: Messages
         compose.runOnUiThread { messages = ViewModelProvider(compose.activity)[Messages::class.java] }
         var restored: String? = null
         compose.runOnUiThread { messages.confirm("First deleted", undo = { it: String? -> restored = it }) { "meal" } }
-        awaitText("First deleted")
+        compose.awaitText("First deleted")
         compose.runOnUiThread { messages.confirm("Second deleted", undo = { it: String? -> restored = it }) { null } }
         compose.waitForIdle()
         compose.onNodeWithText("Second deleted").assertDoesNotExist()
         compose.onNodeWithText("Undo").performClick()
-        compose.waitUntil(5_000) { restored == "meal" }
+        compose.waitUntil(WAIT_MS) { restored == "meal" }
     }
 }

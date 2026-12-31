@@ -5,7 +5,10 @@ Every exercise and all three dribbling moves play as a short silent video, 720 Ã
 `core/clips/src/main/res/raw` and play offline.
 
 - `Demo.kt` pairs each movement with its clip, the main muscles worked and a note. A new exercise needs an entry there.
-- `DemoPlayer.kt` plays the clip in a loop. It holds a video decoder only while the app is on screen.
+- `DemoPlayer.kt` plays the clip in a loop. It holds a video decoder only while the app is on screen. `DemoPlayer` is the
+  player with its own pause and speed buttons, used in the dialogs. `ExerciseClip` is the bare clip the guided player fills
+  its upper half with.
+- On the Ball page each move is a tile. A tap opens the move in a dialog with its clip, and the wing can be chosen there.
 - A movement can have several angles to choose from. `Demo.angles` lists them, and the first one opens.
 - The feint and the cut inside were made for the right wing. The left wing sees them mirrored.
 - Playing a clip never counts reps or moves the workout timer.

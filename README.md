@@ -34,16 +34,46 @@ gradle :app:assembleDebug
 
 The GitHub Actions workflow uploads a debug APK artifact after successful builds.
 
+## Tests
+
+`gradle test` runs the unit tests. The tests in `app/src/androidTest` drive the real screens and need an emulator or a phone:
+
+```bash
+gradle :app:connectedDebugAndroidTest
+```
+
+- They empty the app's stored data on the device they run on.
+- `RemindersTest` needs the notification permission not to be granted yet when it starts. A fresh install has it so. Otherwise run `adb shell pm revoke app.footyos android.permission.POST_NOTIFICATIONS` first.
+- `LooksTest` measures text contrast and tap sizes on every screen in light and dark. It needs Android 14 or newer and is skipped below that.
+- Nothing calls the network. The photo estimate is tested against a stand-in for Google's service.
+
+## Screens
+
+The app has four tabs in a bar at the bottom.
+
+- **Today** shows the day's session with one button that opens it, what is left to eat, the week with today marked, and the newest weight. A button on it opens **Your week**: the seven days of the plan, a reminder switch for each, and "Add to calendar".
+- **Train** has a switch for its three pages: Ball, Power and Upper. It opens on the session that comes next. Ball is the winger session with a clip for each move, and "Log a match". Power and Upper are the gym sessions, as a list with "Start guided" and "Just log". The guided player takes the whole screen and ends on a finish page. See [the gym sessions](docs/training-guided.md) and [movement clips](docs/movement-clips.md).
+- **Food** shows what is left to eat as one number, today's meals, and three ways to add one: "Photograph a meal", "Choose photo" and "Type it in". See [photo nutrition](docs/photo-nutrition.md).
+- **Progress** shows the weight trend, the sprint and jump tests, and the last matches, with "Add a weigh-in", "Add a test" and "Log a match".
+
+The week and the match review lie over the page they were opened from, with a Back button and without the bar. The match review has steppers for goals, assists and minutes, seven ratings that stay empty until they are touched, and one note. A match in the list on Progress opens again with what was stored.
+
+Back closes a cover first, then leads to Today, then leaves the app. Leaving a running exercise or an unsaved match review or meal estimate asks first.
+
+A reminder comes 30 minutes before a session with a set time and at 9 am on the other days, every week, for each day switched on in Your week. Switching one on asks for the notification permission where Android needs it. If that is refused, the switch stays off and a message says where to allow it.
+
+The screens follow the phone's light or dark setting, and its setting for animations.
+
 ## Deep links
 
 FootyOS accepts:
 
-- `footyos://open/today`
-- `footyos://open/nutrition`
-- `footyos://open/training`
-- `footyos://open/soccer`
-- `footyos://open/progress`
-- `footyos://open/schedule`
+- `footyos://open/today`: the Today tab
+- `footyos://open/nutrition`: the Food tab
+- `footyos://open/training`: Train, on the gym session that comes next
+- `footyos://open/soccer`: Train, on the ball session
+- `footyos://open/progress`: the Progress tab
+- `footyos://open/schedule`: Your week
 
 These links are used by notifications and can be embedded in calendar events.
 
