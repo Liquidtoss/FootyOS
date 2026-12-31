@@ -29,10 +29,12 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -73,7 +75,8 @@ import java.util.Locale
  * done, and from there its personal bests. The main button goes through the session with the
  * guided timer, "Just log" without it.
  *
- * [onSessionActive] hears when a guided exercise starts and stops running. [below] is drawn
+ * [onSessionActive] hears when the guided player takes the page over and when it gives it
+ * back: the player wants the whole screen, with nothing above or below it. [below] is drawn
  * under the list, for whatever else belongs on the page.
  */
 @Composable
@@ -119,6 +122,13 @@ fun TrainingScreen(
         if (running) asking = true else way = Way.List
     }
 
+    val guiding = way == Way.Guided && all != null && done != null
+    val tell by rememberUpdatedState(onSessionActive)
+    DisposableEffect(guiding) {
+        tell(guiding)
+        onDispose { if (guiding) tell(false) }
+    }
+
     if (way == Way.List || all == null || done == null) {
         ExerciseList(
             title = plan.title,
@@ -131,6 +141,19 @@ fun TrainingScreen(
             onLog = { start(Way.Log) },
             below = below,
         )
+    } else if (way == Way.Guided) {
+        // The player has the page to itself, edge to edge. Its own Back and close button lead to leave().
+        TrainingSession(
+            exercises = exercises,
+            completed = done,
+            history = all,
+            onSave = repository::saveWorkout,
+            onSessionActive = { running = it },
+            guidedOnly = true,
+            startAt = startAt,
+            onLeave = ::leave,
+            covered = asking,
+        )
     } else {
         // Back returns to the list first. Only from there does it leave the page.
         BackHandler { leave() }
@@ -141,11 +164,8 @@ fun TrainingScreen(
                 completed = done,
                 history = all,
                 onSave = repository::saveWorkout,
-                onSessionActive = {
-                    running = it
-                    onSessionActive(it)
-                },
-                guidedOnly = way == Way.Guided,
+                onSessionActive = {},
+                guidedOnly = false,
                 startAt = startAt,
             )
             Spacer(Modifier.height(Space.x16))

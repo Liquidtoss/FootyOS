@@ -1,7 +1,10 @@
 package app.footyos.training
 
+import android.os.SystemClock
 import android.speech.tts.TextToSpeech
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
@@ -10,23 +13,43 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.material.icons.automirrored.filled.List
+import androidx.compose.material.icons.automirrored.filled.VolumeOff
+import androidx.compose.material.icons.automirrored.filled.VolumeUp
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.EmojiEvents
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.layout.LastBaseline
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.currentStateAsState
 import app.footyos.data.local.WorkoutEntryEntity
 import app.footyos.domain.*
-import app.footyos.ui.components.ExerciseDemo
+import app.footyos.ui.components.ExerciseClip
 import app.footyos.ui.components.ExerciseReferenceDialog
+import app.footyos.ui.components.FigureCredit
+import app.footyos.ui.theme.IconChip
+import app.footyos.ui.theme.LocalFootyColors
+import app.footyos.ui.theme.LocalMotion
+import app.footyos.ui.theme.MainButton
+import app.footyos.ui.theme.MotionSetting
+import app.footyos.ui.theme.QuietButton
+import app.footyos.ui.theme.SetBar
+import app.footyos.ui.theme.Space
 import java.time.LocalDate
 import java.util.Locale
 import kotlinx.coroutines.CancellationException
@@ -38,6 +61,12 @@ import kotlinx.coroutines.launch
  * with [guidedOnly]: true for the guided timer, false for plain logging. The choice between the
  * two is then left out here and the stored one stays as it is. [startAt] is the exercise to
  * open on. With the guided timer chosen, its setup countdown starts at once.
+ *
+ * The two take their room differently. Plain logging is a column for a page that scrolls. The
+ * guided player fills the room it is given, the clip in the top half, and wants a height to
+ * fill. It handles Back and its close button by calling [onLeave], and its countdown waits
+ * while [covered], which is for a dialog of the caller's lying over it. [onSessionActive]
+ * hears when a guided exercise starts and stops running.
  */
 @Composable
 fun TrainingSession(
@@ -48,6 +77,8 @@ fun TrainingSession(
     onSessionActive: (Boolean) -> Unit,
     guidedOnly: Boolean? = null,
     startAt: String? = null,
+    onLeave: () -> Unit = {},
+    covered: Boolean = false,
 ) {
     val context = LocalContext.current
     val preferences = remember { context.getSharedPreferences("training", 0) }
@@ -56,7 +87,6 @@ fun TrainingSession(
     var selectedId by rememberSaveable(exercises.map { it.id }) { mutableStateOf(firstId) }
     val exercise = exercises.firstOrNull { it.id == selectedId } ?: exercises.first()
     val exerciseAnchor = remember { BringIntoViewRequester() }
-    LaunchedEffect(exercise.id) { exerciseAnchor.bringIntoView() }
     val index = exercises.indexOf(exercise)
     val next = exercises.getOrNull(index + 1)
     var menu by remember { mutableStateOf(false) }
@@ -76,7 +106,27 @@ fun TrainingSession(
         }
         menu = false
     }
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    if (guided) {
+        // What the last save said, shown where the player has a quiet moment for it.
+        val note = listOfNotNull(
+            result.takeIf { it.isNotBlank() },
+            "Every exercise of this session is logged.".takeIf { count == exercises.size },
+        ).joinToString("\n").ifBlank { null }
+        key(exercise.id) {
+            GuidedPlayer(
+                exercise = exercise,
+                place = "Exercise ${index + 1} of ${exercises.size}",
+                autoStart = startNextId == exercise.id,
+                covered = covered || menu || logging || pendingId != null,
+                note = note,
+                onActive = { active = it; onSessionActive(it) },
+                onLog = { logging = true },
+                onList = { menu = true },
+                onLeave = onLeave,
+            )
+        }
+    } else Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        LaunchedEffect(exercise.id) { exerciseAnchor.bringIntoView() }
         if (!active && guidedOnly == null) {
             SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
                 listOf("Guided", "Simple").forEachIndexed { mode, label ->
@@ -123,11 +173,7 @@ fun TrainingSession(
                         Text("Personal bests & history")
                     }
                 }
-                if (guided) key(exercise.id) {
-                    GuidedPlayer(exercise, autoStart = startNextId == exercise.id, overlayOpen = menu || reference || records || logging || pendingId != null, onActive = { active = it; onSessionActive(it) }, onLog = { logging = true })
-                } else {
-                    Button(onClick = { logging = true }, modifier = Modifier.fillMaxWidth()) { Text("Log sets") }
-                }
+                Button(onClick = { logging = true }, modifier = Modifier.fillMaxWidth()) { Text("Log sets") }
                 HorizontalDivider()
                 Text(next?.let { "UP NEXT • ${it.name}" } ?: "FINAL EXERCISE • finish strong", style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -151,6 +197,8 @@ fun TrainingSession(
                     Text("${i + 1}. ${item.name}  ${if (item.id in savedIds) "✓" else if (item.id == exercise.id) "• Current" else ""}", modifier = Modifier.fillMaxWidth())
                 }
             }
+            // The guided player shows the clips with nothing around them, so their credit is here.
+            FigureCredit()
         } }, confirmButton = { TextButton(onClick = { menu = false }) { Text("Close") } },
     )
     pendingId?.let { id -> AlertDialog(
@@ -236,16 +284,39 @@ private fun TrainingLogDialog(
     )
 }
 
+/**
+ * One exercise with its timer: the clip in the top half with its buttons lying over it, and
+ * below it the sets, the number that matters now, one cue and one main button. The setup and
+ * every rest count down and then start the set by themselves. Nothing here pauses by hand:
+ * the countdown, the clip and the voice wait while [covered], while a dialog or anything else
+ * has taken the window, and while the app is out of sight, and go on afterwards.
+ */
 @Composable
-private fun GuidedPlayer(exercise: Exercise, autoStart: Boolean, overlayOpen: Boolean, onActive: (Boolean) -> Unit, onLog: () -> Unit) {
+private fun GuidedPlayer(
+    exercise: Exercise,
+    place: String,
+    autoStart: Boolean,
+    covered: Boolean,
+    note: String?,
+    onActive: (Boolean) -> Unit,
+    onLog: () -> Unit,
+    onList: () -> Unit,
+    onLeave: () -> Unit,
+) {
     val plan = exercise.drillPlan()
-    var phase by rememberSaveable { mutableStateOf(if (autoStart) DrillPhase.Prepare.name else DrillPhase.Ready.name) }
-    var round by rememberSaveable { mutableIntStateOf(0) }
-    var remaining by rememberSaveable { mutableIntStateOf(if (autoStart) 10 else 0) }
-    var paused by rememberSaveable { mutableStateOf(!autoStart) }
+    val opening = if (autoStart) GuidedDrill().start() else GuidedDrill()
+    var phase by rememberSaveable { mutableStateOf(opening.phase.name) }
+    var round by rememberSaveable { mutableIntStateOf(opening.round) }
+    var remaining by rememberSaveable { mutableIntStateOf(opening.remaining) }
     val drill = GuidedDrill(DrillPhase.valueOf(phase), round, remaining)
     fun update(next: GuidedDrill) { phase = next.phase.name; round = next.round; remaining = next.remaining }
-    val running = drill.phase !in listOf(DrillPhase.Ready, DrillPhase.Complete)
+    val running = drill.phase in listOf(DrillPhase.Prepare, DrillPhase.Work, DrillPhase.Rest)
+    val face = faceOf(exercise, plan, drill)
+
+    val shown by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
+    // A dialog is a window of its own, so the one under it loses the focus, whoever opened it.
+    val paused = covered || !shown.isAtLeast(Lifecycle.State.RESUMED) || !LocalWindowInfo.current.isWindowFocused
+
     val context = LocalContext.current
     val prefs = remember { context.getSharedPreferences("training", 0) }
     var audio by rememberSaveable { mutableStateOf(prefs.getBoolean("audio", true)) }
@@ -259,15 +330,13 @@ private fun GuidedPlayer(exercise: Exercise, autoStart: Boolean, overlayOpen: Bo
     LaunchedEffect(voiceReady) {
         if (voiceReady) voiceReady = (speech?.setLanguage(Locale.US) ?: -1) >= 0
     }
-    LaunchedEffect(overlayOpen) { if (overlayOpen) { paused = true; speech?.stop() } }
-    val lifecycle = LocalLifecycleOwner.current.lifecycle
-    DisposableEffect(lifecycle) {
-        val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_PAUSE) { paused = true; speech?.stop() }
-        }
-        lifecycle.addObserver(observer)
-        onDispose { lifecycle.removeObserver(observer) }
+    LaunchedEffect(face.spoken, audio, voiceReady, paused) {
+        if (audio && voiceReady && !paused) speech?.speak(face.spoken, TextToSpeech.QUEUE_FLUSH, null, "coach") else speech?.stop()
     }
+    LaunchedEffect(remaining) {
+        if (audio && voiceReady && !paused && remaining in 1..3) speech?.speak(remaining.toString(), TextToSpeech.QUEUE_FLUSH, null, "countdown")
+    }
+
     val view = LocalView.current
     DisposableEffect(running, paused) {
         val previous = view.keepScreenOn
@@ -281,48 +350,146 @@ private fun GuidedPlayer(exercise: Exercise, autoStart: Boolean, overlayOpen: Bo
             while (true) { delay(1000); update(GuidedDrill(DrillPhase.valueOf(phase), round, remaining).tick(plan)) }
         }
     }
-    val side = if (plan.sides == 2) if (round % 2 == 0) "First side" else "Other side" else ""
-    val cue = when (drill.phase) {
-        DrillPhase.Ready -> "Get set up, then start when you're ready."
-        DrillPhase.Prepare -> "Get ready for ${exercise.name}. ${exercise.cues.first()}"
-        DrillPhase.Work -> "$side. ${exercise.cues.getOrElse((round / plan.sides) % exercise.cues.size) { exercise.cues.first() }}"
-        DrillPhase.Rest -> if (plan.sides == 2 && round % 2 == 1) "Switch sides. Take a breath." else "Rest. Next set coming up."
-        DrillPhase.Complete -> "Exercise complete. Nice work. Review and log your sets."
-    }
-    LaunchedEffect(cue, audio, voiceReady, paused) {
-        if (audio && voiceReady && !paused) speech?.speak(cue, TextToSpeech.QUEUE_FLUSH, null, "coach") else speech?.stop()
-    }
-    LaunchedEffect(remaining) {
-        if (audio && voiceReady && !paused && remaining in 1..3) speech?.speak(remaining.toString(), TextToSpeech.QUEUE_FLUSH, null, "countdown")
-    }
-    if (drill.phase == DrillPhase.Ready) {
-        Button(onClick = { paused = false; update(drill.start()) }, modifier = Modifier.fillMaxWidth()) { Text("Start guided exercise") }
-    }
-    if (running) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Column(Modifier.weight(1f)) {
-                Text("Set ${round / plan.sides + 1}/${plan.sets}  $side", color = MaterialTheme.colorScheme.primary)
-                Text(if (paused) "Paused" else when (drill.phase) { DrillPhase.Prepare -> "Get ready"; DrillPhase.Rest -> "Rest"; else -> "Your turn" }, style = MaterialTheme.typography.labelLarge)
-                Text(if (drill.phase == DrillPhase.Work && plan.seconds == null) exercise.prescription.substringAfter("× ") else "%02d:%02d".format(remaining / 60, remaining % 60), style = MaterialTheme.typography.headlineLarge)
-            }
-            OutlinedButton(onClick = { paused = !paused }) { Text(if (paused) "Resume" else "Pause") }
+
+    // The main button stays in its place from one phase to the next, so the second tap of a
+    // double tap would land on the next phase's button. For a moment it doesn't count.
+    val phaseBegan = remember(phase) { SystemClock.uptimeMillis() }
+    fun onMain() {
+        if (SystemClock.uptimeMillis() - phaseBegan < MAIN_TAP_WAIT_MS) return
+        when (drill.phase) {
+            DrillPhase.Ready -> update(drill.start())
+            // The setup can be cut short like a rest. The set then starts as it would have by itself.
+            DrillPhase.Prepare -> update(drill.copy(phase = DrillPhase.Work, remaining = plan.seconds ?: 0))
+            DrillPhase.Work -> update(drill.finishRound(plan))
+            DrillPhase.Rest -> update(drill.skipRest(plan))
+            DrillPhase.Complete -> onLog()
         }
-        LinearProgressIndicator(progress = { round.toFloat() / plan.rounds }, modifier = Modifier.fillMaxWidth())
-        if (drill.phase == DrillPhase.Work && plan.seconds == null) Button(enabled = !paused, onClick = { update(drill.finishRound(plan)) }, modifier = Modifier.fillMaxWidth()) { Text("Reps done") }
-        if (drill.phase == DrillPhase.Rest) FilledTonalButton(enabled = !paused, onClick = { update(drill.copy(phase = DrillPhase.Prepare, remaining = 3)) }, modifier = Modifier.fillMaxWidth()) { Text("Ready now") }
     }
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-        TextButton(onClick = { audio = !audio; prefs.edit().putBoolean("audio", audio).apply() }) { Text(if (audio) "Coach audio on" else "Coach audio off") }
-        if (running) TextButton(onClick = { paused = true; update(GuidedDrill()) }) { Text("End exercise") }
+
+    BackHandler(onBack = onLeave)
+    var slow by rememberSaveable { mutableStateOf(false) }
+    val colors = LocalFootyColors.current
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        // A page that scrolls has no height to halve. There the clip is a square and the rest follows it.
+        val tall = constraints.hasBoundedHeight
+        val half = maxHeight / 2
+        Column(if (tall) Modifier.fillMaxSize() else Modifier.fillMaxWidth()) {
+            Box((if (tall) Modifier.weight(1f) else Modifier.aspectRatio(1f)).fillMaxWidth().clipToBounds()) {
+                ExerciseClip(exercise, Modifier.matchParentSize(), playing = !paused, slow = slow)
+                // The chips have the plain tint, not blurred glass: the picture a GlassHost keeps
+                // of what is behind its glass isn't proven to follow a playing video.
+                Row(Modifier.fillMaxWidth().padding(Space.x8), horizontalArrangement = Arrangement.spacedBy(Space.x8)) {
+                    IconChip(Icons.Filled.Close, "Close the exercise", onLeave, plain = true)
+                    Spacer(Modifier.weight(1f))
+                    IconChip(
+                        if (audio) Icons.AutoMirrored.Filled.VolumeUp else Icons.AutoMirrored.Filled.VolumeOff,
+                        when {
+                            !audio -> "Coach voice off"
+                            !voiceReady -> "Coach voice on, but this phone has no voice for it"
+                            else -> "Coach voice on"
+                        },
+                        { audio = !audio; prefs.edit().putBoolean("audio", audio).apply() },
+                        plain = true,
+                    )
+                    IconChip(Icons.AutoMirrored.Filled.List, "All exercises", onList, plain = true)
+                }
+                IconChip(
+                    if (slow) "Demo at half speed" else "Demo at normal speed",
+                    { slow = !slow },
+                    Modifier.align(Alignment.BottomEnd).padding(Space.x8),
+                    plain = true,
+                ) { Text(if (slow) "0.5×" else "1×") }
+            }
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .then(if (tall) Modifier.heightIn(min = half) else Modifier)
+                    .background(colors.surface)
+                    .padding(start = Space.x16, top = Space.x16, end = Space.x16, bottom = Space.x24),
+                verticalArrangement = Arrangement.SpaceBetween,
+            ) {
+                // Only this part gives way when large text needs more room than there is. The buttons stay.
+                Column(
+                    Modifier.weight(1f, fill = false).then(if (tall) Modifier.verticalScroll(rememberScrollState()) else Modifier),
+                    verticalArrangement = Arrangement.spacedBy(Space.x16),
+                ) {
+                    Column(verticalArrangement = Arrangement.spacedBy(Space.x8)) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(Space.x16)) {
+                            Text(
+                                exercise.name,
+                                Modifier.weight(1f).alignByBaseline().semantics { heading() },
+                                style = MaterialTheme.typography.headlineMedium,
+                                color = colors.ink,
+                            )
+                            Text(place, Modifier.alignByBaseline(), style = MaterialTheme.typography.bodyMedium, color = colors.mute, maxLines = 1)
+                        }
+                        // A set fills in at once, like a tab changing: it is a fact, not a movement.
+                        CompositionLocalProvider(LocalMotion provides NoMotion) {
+                            SetBar(drill.setsDone(plan), plan.sets, working = drill.phase == DrillPhase.Work)
+                        }
+                    }
+                    // Read out as one: "8 reps, set 1 of 4".
+                    Row(Modifier.semantics(mergeDescendants = true) { }, horizontalArrangement = Arrangement.spacedBy(Space.x8)) {
+                        Text(face.number, Modifier.alignBy(LastBaseline), style = MaterialTheme.typography.displayLarge, color = colors.ink, maxLines = 1)
+                        Text(face.label, Modifier.alignBy(LastBaseline), style = MaterialTheme.typography.titleLarge, color = colors.ink)
+                    }
+                    Text(face.cue, style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Normal), color = colors.ink)
+                    // Never in the middle of a set, where only the cue should be read.
+                    if (note != null && drill.phase != DrillPhase.Work && drill.phase != DrillPhase.Rest) {
+                        Text(note, style = MaterialTheme.typography.bodyMedium, color = colors.mute)
+                    }
+                }
+                Row(Modifier.padding(top = Space.x16).height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(Space.x8)) {
+                    when (drill.phase) {
+                        DrillPhase.Rest -> QuietButton("Add 15 s", { update(drill.addRest()) }, Modifier.fillMaxHeight())
+                        DrillPhase.Complete -> QuietButton("Go again", { update(GuidedDrill()) }, Modifier.fillMaxHeight())
+                        else -> Unit
+                    }
+                    MainButton(face.main, ::onMain, Modifier.weight(1f))
+                }
+            }
+        }
     }
-    if (audio && !voiceReady) Text("Voice unavailable on this device. Follow the on-screen cues.", style = MaterialTheme.typography.bodySmall)
-    ExerciseDemo(exercise, playing = !overlayOpen && (!running || !paused))
-    Text(cue, style = MaterialTheme.typography.bodyMedium)
-    if (drill.phase == DrillPhase.Complete) {
-        Text("${plan.sets} sets complete", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.primary)
-        Button(onClick = onLog, modifier = Modifier.fillMaxWidth()) { Text("Review & log sets") }
-        TextButton(onClick = { paused = true; update(GuidedDrill()) }) { Text("Do another round") }
-    } else if (!running) {
-        Text("10 sec setup • ${plan.seconds?.let { "$it sec per side" } ?: "Self-paced reps"} • 60 sec between sets", style = MaterialTheme.typography.bodySmall)
+}
+
+/** How long a tap on the main button is ignored after the phase changed. */
+private const val MAIN_TAP_WAIT_MS = 300L
+
+private val NoMotion = MotionSetting(reduced = true)
+
+/** What the player shows and says in one phase of an exercise. */
+private class Face(val number: String, val label: String, val cue: String, val spoken: String, val main: String)
+
+private fun faceOf(exercise: Exercise, plan: DrillPlan, drill: GuidedDrill): Face {
+    // The set being done, or the one a countdown leads to.
+    val set = (drill.setsDone(plan) + 1).coerceAtMost(plan.sets)
+    val side = if (plan.sides == 2) if (drill.round % 2 == 0) "first side" else "other side" else null
+    val setText = listOfNotNull("set $set of ${plan.sets}", side).joinToString(", ")
+    val left = drill.remaining
+    val leftUnit = if (left == 1) "second" else "seconds"
+    // "8–12" out of "3 × 8–12 / side". A timed exercise shows its seconds instead.
+    val amount = plan.seconds?.toString() ?: exercise.prescription.substringAfter("× ").substringBefore(" /")
+    val amountUnit = if (plan.seconds == null) "reps" else "seconds"
+    return when (drill.phase) {
+        DrillPhase.Ready -> "Get set up, then start when you're ready.".let { Face(amount, "$amountUnit, $setText", it, it, "Start") }
+        DrillPhase.Prepare -> Face(
+            left.toString(), "$leftUnit to get set", exercise.cues.first(),
+            "Get ready for ${exercise.name}. ${exercise.cues.first()}", "Start set $set",
+        )
+        DrillPhase.Work -> {
+            // One cue a set, the next one in the next set.
+            val cue = exercise.cues.getOrElse(drill.setsDone(plan) % exercise.cues.size) { exercise.cues.first() }
+            val spoken = listOfNotNull(side?.replaceFirstChar(Char::uppercase), cue).joinToString(". ")
+            if (plan.seconds == null) Face(amount, "$amountUnit, $setText", cue, spoken, "Set done")
+            else Face(left.toString(), "$leftUnit, $setText", cue, spoken, "Set done")
+        }
+        DrillPhase.Rest -> Face(
+            left.toString(), "$leftUnit of rest", "Next: $setText.",
+            if (side == "other side") "Switch sides. Take a breath." else "Rest. Next set coming up.", "Start set $set",
+        )
+        DrillPhase.Complete -> Face(
+            plan.sets.toString(), "sets done", "Exercise complete. Log what you did.",
+            "Exercise complete. Nice work. Review and log your sets.", "Log sets",
+        )
     }
 }
