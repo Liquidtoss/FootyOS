@@ -69,6 +69,18 @@ internal val GymKinds = setOf(SessionKind.Power, SessionKind.Upper)
 internal fun firstSession(day: DayOfWeek, kinds: Collection<SessionKind>): PlanDay =
     (0L..6L).map { WeekPlan.on(day.plus(it)) }.first { it.kind in kinds }
 
+/**
+ * The page Today's main button opens for [target], the session it is about, on a day whose own
+ * session is [today]. A match is reviewed on its own day only: seen from a rest day it hasn't
+ * been played yet, so the button shows the week, which says when it is.
+ */
+internal fun sessionPage(target: SessionKind, today: SessionKind): Destination = when (target) {
+    SessionKind.Ball -> Destination.Soccer
+    SessionKind.Upper, SessionKind.Power -> Destination.Training
+    SessionKind.Match -> if (today == SessionKind.Match) Destination.Match else Destination.Schedule
+    SessionKind.Rest -> Destination.Schedule
+}
+
 /** The page the Train tab starts on: the one for the session that [TrainRules.opensOn] names for [day]. */
 internal fun trainPageOn(day: DayOfWeek): Destination =
     if (TrainRules.opensOn(day) == SessionKind.Ball) Destination.Soccer else Destination.Training

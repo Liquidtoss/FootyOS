@@ -15,6 +15,7 @@ import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.unit.Dp
 import kotlin.math.acos
 import kotlin.math.cos
 import kotlin.math.sin
@@ -44,24 +45,26 @@ private const val CHALK = 0.55f
  * top. The grass and the touchlines carry on below the halfway line for as far as there is
  * room. [run] is the one thing in orange. The pale dot beside it is the defender.
  * [lit] switches the floodlights on, and their glow shows in the dark scheme only.
+ * [top] is how far down the goal line lies, for a pitch that runs on under a heading: the
+ * grass and the glow of the lights fill the room above it.
  */
 @Composable
-fun Pitch(run: PitchRun?, lit: Boolean, modifier: Modifier = Modifier) {
+fun Pitch(run: PitchRun?, lit: Boolean, modifier: Modifier = Modifier, top: Dp = Space.x16) {
     val colors = LocalFootyColors.current
     val orange = MaterialTheme.colorScheme.tertiary
     val dark = colors.ground.luminance() < 0.5f
     Canvas(modifier, contentDescription = describe(run)) {
         val band = Space.x48.toPx()
-        var top = 0f
+        var mown = 0f
         var bands = 0
-        while (top < size.height) {
-            drawRect(if (bands % 2 == 0) colors.pitch else colors.pitchBand, Offset(0f, top), Size(size.width, band))
-            top += band
+        while (mown < size.height) {
+            drawRect(if (bands % 2 == 0) colors.pitch else colors.pitchBand, Offset(0f, mown), Size(size.width, band))
+            mown += band
             bands++
         }
 
         val edge = Space.x8.toPx()
-        val field = Field(left = edge, top = Space.x16.toPx(), scale = (size.width - 2 * edge) / WIDTH)
+        val field = Field(left = edge, top = top.toPx(), scale = (size.width - 2 * edge) / WIDTH)
         val corners = listOf(field.at(0f, 0f), field.at(WIDTH, 0f))
         if (lit && dark) {
             for (corner in corners) {

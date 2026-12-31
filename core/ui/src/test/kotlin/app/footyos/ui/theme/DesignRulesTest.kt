@@ -201,12 +201,9 @@ class DesignRulesTest {
         const val LARGE_TEXT_CONTRAST = 3.0
 
         /**
-         * Files written before the design rules, which still hold sizes and spacing off them.
-         * Rewriting a screen takes its files off this list. Nothing is ever added.
+         * Files let off the design rules. It held the screens written before the rules until
+         * each was rewritten, and the last of them is done. Nothing is ever added.
          */
-        val NOT_YET: Set<String> = setOf(
-            "app/src/main/java/app/footyos/ui/TodayScreen.kt",
-            "core/ui/src/main/kotlin/app/footyos/ui/components/Layout.kt",
-        )
+        val NOT_YET: Set<String> = emptySet()
     }
 }

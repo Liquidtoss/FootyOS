@@ -117,12 +117,15 @@ fun FootyOsApp(link: Uri?, onLinkOpened: () -> Unit) {
     val messages = viewModel { Messages() }
     val barShown = nav.cover == null && !fullScreen
     val barSpace = if (barShown) TabBarHeight else 0.dp
+    // Today draws its pitch under the status bar and under the tabs, and keeps clear of both itself.
+    val edgeToEdge = nav.showing == Destination.Today
     CompositionLocalProvider(LocalContentColor provides colors.ink) {
         GlassHost(
             Modifier.fillMaxSize(),
             behind = {
                 // The ground is part of what the glass sees, so the bar never shows through to nothing.
-                Column(Modifier.fillMaxSize().background(colors.ground).statusBarsPadding().navigationBarsPadding().padding(bottom = barSpace)) {
+                val within = if (edgeToEdge) Modifier else Modifier.statusBarsPadding().navigationBarsPadding().padding(bottom = barSpace)
+                Column(Modifier.fillMaxSize().background(colors.ground).then(within)) {
                     if (nav.cover != null) {
                         IconChip(Icons.AutoMirrored.Filled.ArrowBack, "Back", { nav.back()?.let(::move) }, Modifier.padding(horizontal = Space.x16, vertical = Space.x8))
                     }
@@ -144,7 +147,8 @@ fun FootyOsApp(link: Uri?, onLinkOpened: () -> Unit) {
             },
             front = {
                 if (nav.showing == Destination.Today) {
-                    IconChip(Icons.Outlined.CalendarMonth, "Schedule", { move(nav.open(Destination.Schedule)) }, Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(Space.x16))
+                    // Beside Today's date. It stands here and not on the page, because glass has to be in front.
+                    IconChip(Icons.Outlined.CalendarMonth, "Your week", { move(nav.open(Destination.Schedule)) }, Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(Space.x16))
                 }
                 SnackbarHost(messages.host, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = barSpace))
                 if (barShown) {
@@ -168,7 +172,7 @@ fun FootyOsApp(link: Uri?, onLinkOpened: () -> Unit) {
     }
 }
 
-/** The screen for [showing]. The screens from before the new look stand in until each is rebuilt. */
+/** The screen for [showing]. */
 @Composable
 private fun Page(
     showing: Destination,
@@ -186,7 +190,7 @@ private fun Page(
     onSessionDone: (Destination) -> Unit,
 ) {
     when (showing) {
-        Destination.Today -> TodayScreen(container.settingsRepository, container.weightRepository, messages, open)
+        Destination.Today -> TodayScreen(container.settingsRepository, container.weightRepository, container.nutrition.repository, onGym, open)
         Destination.Nutrition -> NutritionScreen(container.nutrition, messages, onFullScreen = onFullScreen, onUnsaved = onUnsaved)
         Destination.Training, Destination.Soccer -> TrainPage(
             page = showing,

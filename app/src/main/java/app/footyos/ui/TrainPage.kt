@@ -34,12 +34,10 @@ import app.footyos.domain.SessionKind
 import app.footyos.football.FootballScreen
 import app.footyos.training.TrainingScreen
 import app.footyos.ui.components.Load
-import app.footyos.ui.components.SectionCard
 import app.footyos.ui.components.loadState
 import app.footyos.ui.theme.LocalFootyColors
 import app.footyos.ui.theme.Space
 import java.time.DayOfWeek
-import java.time.LocalDate
 import java.time.format.TextStyle
 import java.util.Locale
 
@@ -82,7 +80,7 @@ internal fun TrainPage(
                     protein = food?.protein,
                     onFood = { onDone(Destination.Nutrition) },
                     onToday = { onDone(Destination.Today) },
-                ) { UnderTheExercises() }
+                )
             }
         }
     }
@@ -126,14 +124,3 @@ private fun TrainSwitch(picked: SessionKind, onPick: (SessionKind) -> Unit, modi
 /** "Thu" for the ball session, from the week's plan. */
 private fun shortDay(kind: SessionKind): String =
     firstSession(DayOfWeek.MONDAY, listOf(kind)).day.getDisplayName(TextStyle.SHORT, Locale.getDefault())
-
-/**
- * What the old Training screen showed under its session and the new list has no place for yet:
- * Friday's recovery note. It stands here until it has its new home.
- */
-@Composable
-private fun UnderTheExercises() {
-    if (LocalDate.now().dayOfWeek == DayOfWeek.FRIDAY) {
-        SectionCard("Recovery") { Text("30–60 min easy walking pad + ~10 min mobility. No hard HIIT, sprinting, or heavy vest walking.") }
-    }
-}
