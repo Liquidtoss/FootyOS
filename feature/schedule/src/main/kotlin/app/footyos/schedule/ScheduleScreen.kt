@@ -10,13 +10,14 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.app.NotificationManagerCompat
 import app.footyos.domain.PlanDay
+import app.footyos.domain.ReminderPlan
 import app.footyos.domain.WeekPlan
-import app.footyos.reminders.ReminderRequest
 import app.footyos.reminders.ReminderScheduler
 import app.footyos.ui.components.Messages
 import app.footyos.ui.components.PageHeading
@@ -24,13 +25,16 @@ import app.footyos.ui.components.PlanRow
 import app.footyos.ui.components.ScreenColumn
 import app.footyos.ui.components.SectionCard
 import java.time.DayOfWeek
+import java.time.LocalDateTime
 import java.time.LocalTime
 import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
+import kotlinx.coroutines.launch
 
 @Composable
 fun ScheduleScreen(reminders: ReminderScheduler, messages: Messages) {
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     // Saved, so the answer to Android's notification question still gets its message after a rotation.
     var successMessage by rememberSaveable { mutableStateOf("") }
     fun report(allowed: Boolean) = messages.show(if (allowed) successMessage else NOTIFICATIONS_OFF)
@@ -51,18 +55,12 @@ fun ScheduleScreen(reminders: ReminderScheduler, messages: Messages) {
         SectionCard("Notifications") {
             Button(onClick = { askThenSay("Notifications are on") }) { Text("Enable reminders") }
             OutlinedButton(onClick = {
-                val time = nextOccurrence(thursday.day, thursdayStart.minusMinutes(REMINDER_LEAD_MINUTES))
-                reminders.schedule(
-                    ReminderRequest(
-                        id = 400,
-                        title = thursday.title,
-                        body = "Speed → left foot → first touch → 1v1 → finishing",
-                        triggerAtMillis = time.toInstant().toEpochMilli(),
-                        deepLink = thursdayLink,
-                    ),
-                )
-                askThenSay("Reminder set for ${time.format(DateTimeFormatter.ofPattern("EEEE d MMMM, HH:mm"))}")
-            }) { Text("Schedule next Thursday reminder") }
+                scope.launch {
+                    reminders.setOn(thursday.day, true)
+                    val next = ReminderPlan.next(thursday.day, LocalDateTime.now())
+                    askThenSay("Thursday reminders are on. Next: ${next.format(DateTimeFormatter.ofPattern("d MMMM, HH:mm"))}")
+                }
+            }) { Text("Remind me every Thursday") }
         }
         SectionCard("Calendar") {
             Button(onClick = {
@@ -80,8 +78,6 @@ fun ScheduleScreen(reminders: ReminderScheduler, messages: Messages) {
 }
 
 private const val NOTIFICATIONS_OFF = "Notifications are off, so reminders can't appear. Turn them on for FootyOS in Android settings."
-
-private const val REMINDER_LEAD_MINUTES = 30L
 
 /** The days with a set hour, which are the ones the week is planned around. */
 private val anchors: List<PlanDay> = WeekPlan.days.filter { it.start != null }

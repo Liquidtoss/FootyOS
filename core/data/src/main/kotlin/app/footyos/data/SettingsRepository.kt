@@ -5,9 +5,12 @@ import androidx.datastore.preferences.core.doublePreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import app.footyos.domain.CalorieAdvice
 import app.footyos.domain.PerformancePlan
+import app.footyos.domain.ReminderPlan
+import java.time.DayOfWeek
 import java.time.LocalDate
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
@@ -33,6 +36,7 @@ class SettingsRepository(private val context: Context) {
         val fat = intPreferencesKey("fat_target")
         val calorieOffset = intPreferencesKey("calorie_offset")
         val lastCalorieChange = stringPreferencesKey("last_calorie_change")
+        val reminderDays = stringSetPreferencesKey("reminder_days")
     }
 
     val settings: Flow<UserSettings> = context.dataStore.data.map { values ->
@@ -60,6 +64,25 @@ class SettingsRepository(private val context: Context) {
             val offset = it[Keys.calorieOffset] ?: 0
             it[Keys.calorieOffset] = offset + PerformancePlan.safeChange(change, offset)
             it[Keys.lastCalorieChange] = today.toString()
+        }
+    }
+
+    /** The days whose weekly reminder is switched on. Empty until a day is stored. The alarms are made from this. */
+    val reminderDays: Flow<Set<DayOfWeek>> = context.dataStore.data.map { values ->
+        ReminderPlan.parseDays(values[Keys.reminderDays].orEmpty())
+    }
+
+    suspend fun setReminderDay(day: DayOfWeek, on: Boolean) {
+        context.dataStore.edit {
+            val days = ReminderPlan.parseDays(it[Keys.reminderDays].orEmpty())
+            it[Keys.reminderDays] = (if (on) days + day else days - day).mapTo(mutableSetOf()) { stored -> stored.name }
+        }
+    }
+
+    /** Stores [days] only if reminder days were never stored, so a choice the user has made is never replaced. */
+    suspend fun startReminderDays(days: Set<DayOfWeek>) {
+        context.dataStore.edit {
+            if (Keys.reminderDays !in it) it[Keys.reminderDays] = days.mapTo(mutableSetOf()) { stored -> stored.name }
         }
     }
 }
