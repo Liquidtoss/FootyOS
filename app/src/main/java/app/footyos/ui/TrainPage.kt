@@ -19,11 +19,8 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -33,18 +30,13 @@ import app.footyos.data.FoodToday
 import app.footyos.data.NutritionRepository
 import app.footyos.data.SettingsRepository
 import app.footyos.data.TrainingRepository
-import app.footyos.data.local.PerformanceTestEntity
-import app.footyos.domain.Limits
 import app.footyos.domain.SessionKind
 import app.footyos.football.FootballScreen
 import app.footyos.training.TrainingScreen
-import app.footyos.ui.components.DecimalField
 import app.footyos.ui.components.Load
-import app.footyos.ui.components.Messages
 import app.footyos.ui.components.SectionCard
 import app.footyos.ui.components.loadState
 import app.footyos.ui.theme.LocalFootyColors
-import app.footyos.ui.theme.QuietButton
 import app.footyos.ui.theme.Space
 import java.time.DayOfWeek
 import java.time.LocalDate
@@ -67,7 +59,6 @@ internal fun TrainPage(
     training: TrainingRepository,
     nutrition: NutritionRepository,
     settings: SettingsRepository,
-    messages: Messages,
     onMatch: () -> Unit,
     onDone: (Destination) -> Unit,
 ) {
@@ -91,7 +82,7 @@ internal fun TrainPage(
                     protein = food?.protein,
                     onFood = { onDone(Destination.Nutrition) },
                     onToday = { onDone(Destination.Today) },
-                ) { UnderTheExercises(training, messages) }
+                ) { UnderTheExercises() }
             }
         }
     }
@@ -138,45 +129,11 @@ private fun shortDay(kind: SessionKind): String =
 
 /**
  * What the old Training screen showed under its session and the new list has no place for yet:
- * Friday's recovery note and the sprint test form. They stand here until each has its new home.
+ * Friday's recovery note. It stands here until it has its new home.
  */
 @Composable
-private fun UnderTheExercises(repository: TrainingRepository, messages: Messages) {
-    Column(verticalArrangement = Arrangement.spacedBy(Space.x16)) {
-        if (LocalDate.now().dayOfWeek == DayOfWeek.FRIDAY) {
-            SectionCard("Recovery") { Text("30–60 min easy walking pad + ~10 min mobility. No hard HIIT, sprinting, or heavy vest walking.") }
-        }
-        SprintTest(repository, messages)
-    }
-}
-
-@Composable
-private fun SprintTest(repository: TrainingRepository, messages: Messages) {
-    var open by rememberSaveable { mutableStateOf(false) }
-    var s10 by remember { mutableStateOf("") }
-    var s20 by remember { mutableStateOf("") }
-    var s30 by remember { mutableStateOf("") }
-    var jump by remember { mutableStateOf("") }
-    SectionCard("Performance test • every 4–6 weeks") {
-        QuietButton(if (open) "Close test" else "Record sprint & jump results", { open = !open })
-        if (open) {
-            DecimalField("10 m sprint (s)", s10) { s10 = it }
-            DecimalField("20 m sprint (s)", s20) { s20 = it }
-            DecimalField("30 m sprint (s)", s30) { s30 = it }
-            DecimalField("Broad jump (cm)", jump) { jump = it }
-            val sprints = listOf(s10, s20, s30)
-            val valid = (sprints + jump).any { it.isNotBlank() } &&
-                sprints.all { it.isBlank() || it.toDoubleOrNull()?.let { seconds -> seconds in Limits.sprintSeconds } == true } &&
-                (jump.isBlank() || jump.toDoubleOrNull()?.let { cm -> cm in Limits.jumpCm } == true)
-            if (!valid) Text("Fill in at least one result. Sprints take 0.5 to 30 seconds, jumps are 20 to 400 cm.", style = MaterialTheme.typography.bodyMedium)
-            QuietButton("Save test", enabled = valid, onClick = {
-                messages.confirm("Performance test saved") {
-                    repository.savePerformanceTest(
-                        PerformanceTestEntity(date = LocalDate.now().toString(), sprint10 = s10.toDoubleOrNull(), sprint20 = s20.toDoubleOrNull(), sprint30 = s30.toDoubleOrNull(), broadJumpCm = jump.toDoubleOrNull()),
-                    )
-                    s10 = ""; s20 = ""; s30 = ""; jump = ""; open = false
-                }
-            })
-        }
+private fun UnderTheExercises() {
+    if (LocalDate.now().dayOfWeek == DayOfWeek.FRIDAY) {
+        SectionCard("Recovery") { Text("30–60 min easy walking pad + ~10 min mobility. No hard HIIT, sprinting, or heavy vest walking.") }
     }
 }

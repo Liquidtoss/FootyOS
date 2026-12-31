@@ -69,6 +69,8 @@ fun FootyOsApp(link: Uri?, onLinkOpened: () -> Unit) {
     var fullScreen by remember { mutableStateOf(false) }
     // True while the match review or the meal photo on show holds something that isn't saved.
     var unsaved by remember { mutableStateOf(false) }
+    // The stored match the review on show is for. Null for today's match, which is what every way in but Progress opens.
+    var matchId by rememberSaveable { mutableStateOf<Long?>(null) }
     // Where the user asked to go while either was so. It waits for their answer.
     var leaveFor by remember { mutableStateOf<NavState?>(null) }
     val pages = rememberSaveableStateHolder()
@@ -83,7 +85,10 @@ fun FootyOsApp(link: Uri?, onLinkOpened: () -> Unit) {
             fullScreen = false
             unsaved = false
             // A review that was left starts empty the next time, whether it was saved or given up.
-            if (nav.showing == Destination.Match) pages.removeState(Destination.Match.name)
+            if (nav.showing == Destination.Match) {
+                pages.removeState(Destination.Match.name)
+                matchId = null
+            }
         }
         nav = next
     }
@@ -91,6 +96,13 @@ fun FootyOsApp(link: Uri?, onLinkOpened: () -> Unit) {
     /** Goes to [next], after asking first when that would end what fills the screen now or lose what was entered. */
     fun move(next: NavState) {
         if ((fullScreen || unsaved) && next.showing != nav.showing) leaveFor = next else go(next)
+    }
+
+    /** Opens the review of the stored match [id], or of today's match without one. */
+    fun openMatch(id: Long?) {
+        // The review reads its match once, when it comes on show, so one that is open keeps the match it has.
+        if (nav.showing != Destination.Match) matchId = id
+        move(nav.open(Destination.Match))
     }
 
     LaunchedEffect(link) {
@@ -116,8 +128,10 @@ fun FootyOsApp(link: Uri?, onLinkOpened: () -> Unit) {
                     }
                     key(nav.resets) {
                         pages.SaveableStateProvider(nav.showing.name) {
-                            Page(nav.showing, container, messages, gym, fullScreen,
-                                open = { move(nav.open(it)) },
+                            Page(nav.showing, container, messages, gym, fullScreen, matchId,
+                                // Asked for by its name alone, the review is for today's match.
+                                open = { if (it == Destination.Match) openMatch(null) else move(nav.open(it)) },
+                                onMatch = ::openMatch,
                                 onGym = { gym = it; move(nav.open(Destination.Training)) },
                                 onFullScreen = { fullScreen = it },
                                 onUnsaved = { unsaved = it },
@@ -162,7 +176,9 @@ private fun Page(
     messages: Messages,
     gym: SessionKind,
     fullScreen: Boolean,
+    matchId: Long?,
     open: (Destination) -> Unit,
+    onMatch: (Long?) -> Unit,
     onGym: (SessionKind) -> Unit,
     onFullScreen: (Boolean) -> Unit,
     onUnsaved: (Boolean) -> Unit,
@@ -181,13 +197,12 @@ private fun Page(
             training = container.trainingRepository,
             nutrition = container.nutrition.repository,
             settings = container.settingsRepository,
-            messages = messages,
-            onMatch = { open(Destination.Match) },
+            onMatch = { onMatch(null) },
             onDone = onSessionDone,
         )
-        Destination.Progress -> ProgressScreen(container.settingsRepository, container.weightRepository, container.matchRepository, container.trainingRepository, messages)
+        Destination.Progress -> ProgressScreen(container.settingsRepository, container.weightRepository, container.matchRepository, container.trainingRepository, messages, onMatch)
         Destination.Schedule -> ScheduleScreen(container.reminderScheduler, container.settingsRepository, messages)
-        Destination.Match -> MatchScreen(container.matchRepository, messages, onChanged = onUnsaved, onSaved = onMatchSaved)
+        Destination.Match -> MatchScreen(container.matchRepository, messages, onChanged = onUnsaved, onSaved = onMatchSaved, matchId = matchId)
     }
 }
 
