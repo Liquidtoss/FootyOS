@@ -49,6 +49,7 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
 import app.footyos.domain.Exercise
+import app.footyos.ui.theme.LocalFootyColors
 import app.footyos.ui.theme.QuietButton
 import app.footyos.ui.theme.Space
 
@@ -100,7 +101,8 @@ fun DemoPlayer(demo: Demo, playing: Boolean = true) = key(demo.clip) {
         demo.muscles?.let {
             Text("Works: $it", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.bodySmall)
         }
-        Text(demo.note, style = MaterialTheme.typography.bodySmall)
+        // A paragraph to read, so it has the size and the ink of the points around it.
+        Text(demo.note, style = MaterialTheme.typography.bodyLarge, color = LocalFootyColors.current.ink)
     }
 }
 

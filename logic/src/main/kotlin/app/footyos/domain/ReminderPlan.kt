@@ -9,8 +9,12 @@ import java.time.temporal.TemporalAdjusters
 object ReminderPlan {
     private const val LEAD_MINUTES = 30L
 
-    /** How long after its time an alarm that hasn't gone off yet still counts as on its way. */
-    private const val LATE_MINUTES = 15L
+    /**
+     * How long after its time an alarm that hasn't gone off yet still counts as on its way.
+     * Android may hold an alarm back for up to an hour while the phone lies idle, and this is
+     * twice that, so one it still holds is never taken for lost.
+     */
+    private const val LATE_MINUTES = 120L
     private val noSetTime = LocalTime.of(9, 0)
 
     /** One code per day. Thursday keeps 400, the code of the single reminder the app had before. */
@@ -26,9 +30,9 @@ object ReminderPlan {
      * at [now] itself counts as gone.
      *
      * [waiting] is the time an alarm that has not gone off yet was set for, when there is one.
-     * Android may hold an alarm back for some minutes, so one whose time passed less than
-     * [LATE_MINUTES] ago is still on its way and keeps its time. Leave [waiting] out once the
-     * alarm has gone off, or the same reminder would be set a second time.
+     * Android may hold an alarm back while the phone lies idle, so one whose time passed less
+     * than [LATE_MINUTES] ago is still on its way and keeps its time. Leave [waiting] out once
+     * the alarm has gone off, or the same reminder would be set a second time.
      */
     fun next(day: DayOfWeek, now: LocalDateTime, waiting: LocalDateTime? = null): LocalDateTime {
         if (waiting != null && isReminder(day, waiting) && !waiting.isAfter(now) && now.isBefore(waiting.plusMinutes(LATE_MINUTES))) return waiting

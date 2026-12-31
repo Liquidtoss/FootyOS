@@ -54,16 +54,25 @@ class ReminderPlanTest {
         }
     }
 
-    @Test fun aWaitingAlarmKeepsItsTimeForAQuarterOfAnHour() {
+    @Test fun aWaitingAlarmKeepsItsTimeForTwoHours() {
         val due = LocalDateTime.of(2026, 12, 31, 19, 30)
-        // At its time, and for the minutes Android may hold it back, it is still this week's.
-        for (late in listOf(0L, 1L, 5L, 14L)) {
+        // At its time, and for as long as Android may hold it back on an idle phone, it is still this week's.
+        for (late in listOf(0L, 1L, 5L, 14L, 15L, 16L, 60L, 119L)) {
             assertEquals("$late min late", due, ReminderPlan.next(DayOfWeek.THURSDAY, due.plusMinutes(late), waiting = due))
         }
         // After that it is taken for lost, and the next one is set.
-        for (late in listOf(15L, 16L, 60L)) {
+        for (late in listOf(120L, 121L, 180L, 24 * 60L)) {
             assertEquals("$late min late", due.plusWeeks(1), ReminderPlan.next(DayOfWeek.THURSDAY, due.plusMinutes(late), waiting = due))
         }
+    }
+
+    @Test fun aMorningAlarmStillHeldWhenTheAppStartsIsNotPutOffAWeek() {
+        // Saturday's match starts at 07:00, so its reminder is due at 06:30. The phone lay idle all
+        // night and Android still holds the alarm when the app's process starts at 06:50.
+        val due = LocalDateTime.of(2027, 1, 2, 6, 30)
+        assertEquals(due, ReminderPlan.next(DayOfWeek.SATURDAY, due.plusMinutes(20), waiting = due))
+        // Once it has gone off nothing waits, and the same look finds next week's.
+        assertEquals(due.plusWeeks(1), ReminderPlan.next(DayOfWeek.SATURDAY, due.plusMinutes(20)))
     }
 
     @Test fun aWaitingAlarmAheadOfNowChangesNothing() {

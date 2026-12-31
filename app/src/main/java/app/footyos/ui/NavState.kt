@@ -73,7 +73,8 @@ internal fun firstSession(day: DayOfWeek, kinds: Collection<SessionKind>): PlanD
 /**
  * Which of the two gym sessions the Training page shows, and the [day] that was settled on. It
  * holds for that day only: whoever comes to Train from somewhere else on a later day gets the
- * session that is due then, and a session picked on the switch stays for the rest of its day.
+ * session that is due then, and so does whoever left the app with Train on show and comes back
+ * on a later day. A session picked on the switch stays for the rest of its day.
  */
 internal data class GymChoice(val kind: SessionKind, val day: LocalDate) {
     /** The choice for someone who comes to Train on [today]: this one on its own day, else the session due on [today]. */
@@ -90,6 +91,14 @@ internal data class GymChoice(val kind: SessionKind, val day: LocalDate) {
         from.tab != Tab.Train -> entering(today)
         else -> this
     }
+
+    /**
+     * The choice once the app is in front again on [today], after it was out of sight. Nothing
+     * navigates then, so no move settles it: a choice made on an earlier day gives way to the
+     * session due on [today], as for someone entering. A session that is [underWay] stays, on
+     * any day: it isn't swapped under whoever is doing it.
+     */
+    fun returning(today: LocalDate, underWay: Boolean): GymChoice = if (underWay) this else entering(today)
 
     companion object {
         /** The gym session of [today], or the next one when [today] has none. */

@@ -40,6 +40,28 @@ class GymSessionChoiceTest {
         assertEquals(GymChoice(SessionKind.Power, wednesday), shownOnWednesday)
     }
 
+    @Test fun trainLeftOnShowShowsTheSessionOfTheDayTheAppComesBackOn() {
+        // Monday's Upper was on show when the app was left. On Wednesday it is in front again,
+        // still running or put together from its saved state, and no tap has led anywhere.
+        assertEquals(GymChoice(SessionKind.Power, wednesday), mondaysChoice.returning(wednesday, underWay = false))
+        assertEquals(GymChoice(SessionKind.Power, tuesday), mondaysChoice.returning(tuesday, underWay = false))
+        // Whichever session was on show, and however it got there.
+        assertEquals(SessionKind.Upper, GymChoice(SessionKind.Power, wednesday).returning(wednesday.plusDays(1), underWay = false).kind)
+    }
+
+    @Test fun comingBackOnTheSameDayKeepsWhatWasOnShow() {
+        assertEquals(mondaysChoice, mondaysChoice.returning(monday, underWay = false))
+        // A session picked by hand too: Power on a Monday is still Power after a look at another app.
+        val picked = GymChoice(SessionKind.Power, monday)
+        assertEquals(picked, picked.returning(monday, underWay = false))
+    }
+
+    @Test fun aSessionUnderWayIsKeptWhenTheAppComesBackOnALaterDay() {
+        // Started late on Monday and still being done after midnight, or left half done until Wednesday.
+        assertEquals(mondaysChoice, mondaysChoice.returning(tuesday, underWay = true))
+        assertEquals(mondaysChoice, mondaysChoice.returning(wednesday, underWay = true))
+    }
+
     @Test fun aLinkToTrainingOnALaterDayShowsThatDaysSession() {
         // The link that names no session, as reminders of earlier versions carry it.
         val target = checkNotNull(linkTarget(listOf("training")))

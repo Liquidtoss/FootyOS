@@ -33,6 +33,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.viewmodel.compose.viewModel
 import app.footyos.FootyOsApplication
 import app.footyos.data.AppContainer
@@ -72,7 +73,8 @@ fun FootyOsApp(link: Uri?, onLinkOpened: () -> Unit) {
     // True from a tap on Today's "Weigh in" until Progress has opened on its entry page for it.
     var weighIn by remember { mutableStateOf(false) }
     // True while the page on show has taken the whole screen, as a guided exercise does while it runs and a meal photo does.
-    var fullScreen by remember { mutableStateOf(false) }
+    // Kept with the saved state, so a session that was running is known to be when the app is put together again.
+    var fullScreen by rememberSaveable { mutableStateOf(false) }
     // True while the match review or the meal photo on show holds something that isn't saved.
     var unsaved by remember { mutableStateOf(false) }
     // The stored match the review on show is for. Null for today's match, which is what every way in but Progress opens.
@@ -126,6 +128,14 @@ fun FootyOsApp(link: Uri?, onLinkOpened: () -> Unit) {
         }
         // So the same link works again, and Back isn't undone.
         onLinkOpened()
+    }
+
+    // Left with Train on show and back in front on a later day, still running or put together again
+    // from its saved state: nothing navigates, so the choice is looked at here. A gym session that is
+    // under way keeps the screen.
+    LifecycleStartEffect(Unit) {
+        gym = gym.returning(LocalDate.now(), underWay = fullScreen && nav.showing == Destination.Training)
+        onStopOrDispose { }
     }
 
     BackHandler(enabled = nav.back() != null) { nav.back()?.let(::move) }

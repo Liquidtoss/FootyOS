@@ -60,8 +60,9 @@ class ReminderScheduler(context: Context) {
 
     /**
      * Sets the alarm of every day that is on and cancels the others. An alarm already set for
-     * the right time stays as it is, and so does one whose time has only just passed without it
-     * going off: it is on its way, and setting it again would put it off by a week.
+     * the right time stays as it is, and so does one whose time has passed without it going
+     * off, for as long as Android may still hold it: it is on its way, and setting it again
+     * would put it off by a week.
      */
     suspend fun sync() = locked {
         keepOldThursday()
@@ -92,7 +93,7 @@ class ReminderScheduler(context: Context) {
 
     private fun set(day: DayOfWeek, keepIfRight: Boolean) {
         val zone = ZoneId.systemDefault()
-        // The time of an alarm that hasn't gone off yet. One that is a few minutes late is still on its way, and keeps its time.
+        // The time of an alarm that hasn't gone off yet. One that is late is still on its way, and keeps its time.
         val waitingFor = setFor.getLong(day.name, NEVER).takeIf { keepIfRight && it != NEVER && waiting(day) != null }
         val at = ReminderPlan.next(day, LocalDateTime.now(), waitingFor?.let { Instant.ofEpochMilli(it).atZone(zone).toLocalDateTime() })
             .atZone(zone).toInstant().toEpochMilli()
@@ -104,7 +105,9 @@ class ReminderScheduler(context: Context) {
             receiverIntent().putExtra(ReminderReceiver.extraNotificationId, code),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
-        // Goes off while the phone is idle too, which a plain or windowed alarm would wait out. It needs no permission.
+        // Goes off at its time while the phone is in use. On a phone that lies idle Android may hold it
+        // back, for up to an hour, where a plain or windowed alarm would wait until the phone is picked
+        // up. It needs no permission.
         alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, alarm)
         setFor.edit().putLong(day.name, at).apply()
     }

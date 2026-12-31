@@ -60,7 +60,7 @@ The week and the match review lie over the page they were opened from, with a Ba
 
 Back closes a cover first, then leads to Today, then leaves the app. Leaving a running exercise or an unsaved match review or meal estimate asks first.
 
-A reminder comes 30 minutes before a session with a set time and at 9 am on the other days, every week, for each day switched on in Your week. Switching one on asks for the notification permission where Android needs it. If that is refused, the switch stays off and a message says where to allow it.
+A reminder comes 30 minutes before a session with a set time and at 9 am on the other days, every week, for each day switched on in Your week. It arrives at its time when the phone is in use, and may be later when the phone lies idle. Switching one on asks for the notification permission where Android needs it. If that is refused, the switch stays off and a message says where to allow it.
 
 The screens follow the phone's light or dark setting, and its setting for animations.
 

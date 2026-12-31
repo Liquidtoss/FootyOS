@@ -48,7 +48,9 @@ is also on the screen, so nothing is lost on a phone without a voice.
 A timer paused by hand stops the countdown, the clip and the voice, and the screen says
 "Paused" where the cue stood. The pause ends with a tap on the same button, or with the main
 button, which starts the next set or rest running. The countdown, the clip and the voice also
-wait while a dialog is open and while the app is out of sight, and go on afterwards.
+wait while a dialog is open and while the app is out of sight, and go on afterwards. The voice
+says each line once. Closing a dialog, such as the one for typing a number, or coming back from
+another app doesn't repeat it. A tap on the button that takes the timer up again does.
 
 ## Leaving early
 

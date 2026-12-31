@@ -16,9 +16,9 @@ class ReminderAndStoredMatchTest {
     private val setFor = LocalDateTime.of(2026, 12, 31, 19, 30)
 
     /**
-     * The alarms are looked over at every start of the app, and Android may deliver one a few
-     * minutes late. Five minutes past its time, Thursday's alarm is still waiting, and looking
-     * it over must not move it to next week.
+     * The alarms are looked over at every start of the app, and Android may deliver one late.
+     * Five minutes past its time, Thursday's alarm is still waiting, and looking it over must
+     * not move it to next week.
      */
     @Test fun anAlarmStillWaitingShortlyAfterItsTimeKeepsThisWeek() {
         val lookedOverAt = LocalDateTime.of(2026, 12, 31, 19, 35)

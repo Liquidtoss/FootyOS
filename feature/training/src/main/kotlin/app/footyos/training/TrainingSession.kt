@@ -375,7 +375,8 @@ private fun PlainLog(
  * where the cue stands. A pause lasts no longer than what it paused: the next set or rest
  * starts running. The countdown, the clip and the voice also wait while [covered], while a
  * dialog or anything else has taken the window, and while the app is out of sight, and go on
- * afterwards.
+ * afterwards. The voice says each line once: it goes on with the next one, and only a timer
+ * taken up again by hand hears its line a second time.
  *
  * Once the sets are done, [log] takes the place of the number and the cue, and the main
  * button saves. Where the timer stands is the caller's to keep, as [drill], and to change
@@ -424,8 +425,18 @@ private fun GuidedPlayer(
     LaunchedEffect(voiceReady) {
         if (voiceReady) voiceReady = (speech?.setLanguage(Locale.US) ?: -1) >= 0
     }
-    LaunchedEffect(face.spoken, audio, voiceReady, paused) {
-        if (audio && voiceReady && !paused) speech?.speak(face.spoken, TextToSpeech.QUEUE_FLUSH, null, "coach") else speech?.stop()
+    // The line that was last said, as its place in the session: lines of different sets can have the same words.
+    // Each is said once. The end of a pause that wasn't asked for, as when the dialog for typing a number
+    // closes or the app comes back from behind another one, says nothing again.
+    val line = "${exercise.id} ${drill.phase} ${drill.round}"
+    var said by rememberSaveable { mutableStateOf("") }
+    LaunchedEffect(line, face.spoken, audio, voiceReady, paused) {
+        if (!audio || !voiceReady || paused) {
+            speech?.stop()
+        } else if (said != line) {
+            said = line
+            speech?.speak(face.spoken, TextToSpeech.QUEUE_FLUSH, null, "coach")
+        }
     }
     LaunchedEffect(drill.remaining) {
         if (audio && voiceReady && !paused && drill.remaining in 1..3) speech?.speak(drill.remaining.toString(), TextToSpeech.QUEUE_FLUSH, null, "countdown")
@@ -485,7 +496,12 @@ private fun GuidedPlayer(
                             !voiceReady -> "Coach voice on, but this phone has no voice for it"
                             else -> "Coach voice on"
                         },
-                        { audio = !audio; prefs.edit().putBoolean("audio", audio).apply() },
+                        {
+                            audio = !audio
+                            // Switched on by hand, the voice starts with the line that stands now.
+                            if (audio) said = ""
+                            prefs.edit().putBoolean("audio", audio).apply()
+                        },
                         plain = true,
                     )
                     IconChip(Icons.AutoMirrored.Filled.List, "All exercises", onList, plain = true)
@@ -494,7 +510,11 @@ private fun GuidedPlayer(
                     IconChip(
                         if (held) Icons.Filled.PlayArrow else Icons.Filled.Pause,
                         if (held) "Resume the timer" else "Pause the timer",
-                        { stopped = !held },
+                        {
+                            // Taken up again by hand, the timer's line is said once more.
+                            if (held) said = ""
+                            stopped = !held
+                        },
                         Modifier.align(Alignment.BottomStart).padding(Space.x8),
                         plain = true,
                     )
