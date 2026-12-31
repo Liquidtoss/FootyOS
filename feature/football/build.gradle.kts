@@ -11,6 +11,7 @@ android {
 }
 
 dependencies {
+    implementation(project(":logic"))
     implementation(project(":core:clips"))
     implementation(project(":core:data"))
     implementation(project(":core:ui"))

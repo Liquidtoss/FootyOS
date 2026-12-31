@@ -3,11 +3,8 @@ package app.footyos.football
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.footyos.data.MatchRepository
-import app.footyos.data.local.MatchEntity
 import app.footyos.ui.components.screenState
 
-internal class FootballViewModel(private val repository: MatchRepository) : ViewModel() {
+internal class FootballViewModel(repository: MatchRepository) : ViewModel() {
     val matches = repository.matches.screenState(viewModelScope)
-
-    suspend fun saveMatch(match: MatchEntity) = repository.saveMatch(match)
 }

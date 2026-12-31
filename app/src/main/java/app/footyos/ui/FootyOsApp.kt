@@ -36,7 +36,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import app.footyos.FootyOsApplication
 import app.footyos.data.AppContainer
 import app.footyos.domain.SessionKind
-import app.footyos.football.FootballScreen
+import app.footyos.football.MatchScreen
 import app.footyos.nutrition.NutritionScreen
 import app.footyos.progress.ProgressScreen
 import app.footyos.schedule.ScheduleScreen
@@ -67,7 +67,9 @@ fun FootyOsApp(link: Uri?, onLinkOpened: () -> Unit) {
     var gym by rememberSaveable { mutableStateOf(firstSession(today, GymKinds).kind) }
     // True while the page on show has taken the whole screen, as a guided exercise does while it runs.
     var fullScreen by remember { mutableStateOf(false) }
-    // Where the user asked to go while that was so. It waits for their answer.
+    // True while the match review on show holds changes that aren't saved.
+    var unsaved by remember { mutableStateOf(false) }
+    // Where the user asked to go while either was so. It waits for their answer.
     var leaveFor by remember { mutableStateOf<NavState?>(null) }
     val pages = rememberSaveableStateHolder()
 
@@ -77,13 +79,18 @@ fun FootyOsApp(link: Uri?, onLinkOpened: () -> Unit) {
             Destination.entries.filter { NavState(it).tab == next.tab }.forEach { pages.removeState(it.name) }
             if (next.tab == Tab.Train) gym = firstSession(today, GymKinds).kind
         }
-        if (next.showing != nav.showing) fullScreen = false
+        if (next.showing != nav.showing) {
+            fullScreen = false
+            unsaved = false
+            // A review that was left starts empty the next time, whether it was saved or given up.
+            if (nav.showing == Destination.Match) pages.removeState(Destination.Match.name)
+        }
         nav = next
     }
 
-    /** Goes to [next], after asking first when that would end what fills the screen now. */
+    /** Goes to [next], after asking first when that would end what fills the screen now or lose what was entered. */
     fun move(next: NavState) {
-        if (fullScreen && next.showing != nav.showing) leaveFor = next else go(next)
+        if ((fullScreen || unsaved) && next.showing != nav.showing) leaveFor = next else go(next)
     }
 
     LaunchedEffect(link) {
@@ -112,7 +119,10 @@ fun FootyOsApp(link: Uri?, onLinkOpened: () -> Unit) {
                             Page(nav.showing, container, messages, gym, fullScreen,
                                 open = { move(nav.open(it)) },
                                 onGym = { gym = it; move(nav.open(Destination.Training)) },
-                                onFullScreen = { fullScreen = it })
+                                onFullScreen = { fullScreen = it },
+                                onUnsaved = { unsaved = it },
+                                // Nothing is left to lose by then, so this goes without asking.
+                                onMatchSaved = { go(nav.open(Destination.Progress)) })
                         }
                     }
                 }
@@ -130,12 +140,16 @@ fun FootyOsApp(link: Uri?, onLinkOpened: () -> Unit) {
     }
 
     leaveFor?.let { next ->
-        LeaveDialog(
-            onStay = { leaveFor = null },
-            onLeave = { leaveFor = null; go(next) },
-            title = "Leave this session?",
-            detail = "The exercise you are doing stops here. Sets you already logged stay saved.",
-        )
+        if (unsaved) {
+            LeaveDialog(onStay = { leaveFor = null }, onLeave = { leaveFor = null; go(next) })
+        } else {
+            LeaveDialog(
+                onStay = { leaveFor = null },
+                onLeave = { leaveFor = null; go(next) },
+                title = "Leave this session?",
+                detail = "The exercise you are doing stops here. Sets you already logged stay saved.",
+            )
+        }
     }
 }
 
@@ -150,6 +164,8 @@ private fun Page(
     open: (Destination) -> Unit,
     onGym: (SessionKind) -> Unit,
     onFullScreen: (Boolean) -> Unit,
+    onUnsaved: (Boolean) -> Unit,
+    onMatchSaved: () -> Unit,
 ) {
     when (showing) {
         Destination.Today -> TodayScreen(container.settingsRepository, container.weightRepository, messages, open)
@@ -163,11 +179,11 @@ private fun Page(
             training = container.trainingRepository,
             matches = container.matchRepository,
             messages = messages,
+            onMatch = { open(Destination.Match) },
         )
         Destination.Progress -> ProgressScreen(container.settingsRepository, container.weightRepository, container.matchRepository, container.trainingRepository, messages)
         Destination.Schedule -> ScheduleScreen(container.reminderScheduler, container.settingsRepository, messages)
-        // The match review has no screen of its own yet. Matches are logged on the ball session's screen.
-        Destination.Match -> FootballScreen(container.matchRepository, messages)
+        Destination.Match -> MatchScreen(container.matchRepository, messages, onChanged = onUnsaved, onSaved = onMatchSaved)
     }
 }
 

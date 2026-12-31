@@ -63,11 +63,12 @@ internal fun TrainPage(
     training: TrainingRepository,
     matches: MatchRepository,
     messages: Messages,
+    onMatch: () -> Unit,
 ) {
     val picked = if (page == Destination.Soccer) SessionKind.Ball else gym
     Column(Modifier.fillMaxSize()) {
         if (!fullScreen) TrainSwitch(picked, onPick, Modifier.padding(horizontal = Space.x16, vertical = Space.x8))
-        if (picked == SessionKind.Ball) FootballScreen(matches, messages) else GymSession(picked, training, messages, onFullScreen)
+        if (picked == SessionKind.Ball) FootballScreen(matches, onMatch) else GymSession(picked, training, messages, onFullScreen)
     }
 }
 
