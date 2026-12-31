@@ -47,24 +47,27 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.footyos.data.TrainingRepository
 import app.footyos.data.local.WorkoutEntryEntity
+import app.footyos.domain.Amount
 import app.footyos.domain.Exercise
 import app.footyos.domain.ExerciseCatalog
+import app.footyos.domain.SessionFinish
 import app.footyos.domain.SessionKind
 import app.footyos.domain.TrainRules
 import app.footyos.domain.TrainingRecords
 import app.footyos.domain.WeekPlan
+import app.footyos.domain.drillPlan
 import app.footyos.ui.components.ExerciseReferenceDialog
 import app.footyos.ui.components.ExerciseStill
 import app.footyos.ui.components.FigureCredit
 import app.footyos.ui.components.Load
 import app.footyos.ui.components.loadState
 import app.footyos.ui.theme.IconChip
-import app.footyos.ui.theme.LeaveDialog
 import app.footyos.ui.theme.Loaded
 import app.footyos.ui.theme.LocalFootyColors
 import app.footyos.ui.theme.MainButton
 import app.footyos.ui.theme.QuietButton
 import app.footyos.ui.theme.Space
+import java.time.Instant
 import java.time.LocalDate
 import java.time.format.TextStyle
 import java.util.Locale
@@ -73,17 +76,24 @@ import java.util.Locale
  * One gym session, [kind] being Upper or Power: its exercises in order, each with a picture,
  * its sets and reps and the load it was last done with. A tap on an exercise shows how it is
  * done, and from there its personal bests. The main button goes through the session with the
- * guided timer, "Just log" without it.
+ * guided timer, "Just log" without it. Either way ends, once the last exercise is saved, on
+ * the "Session finished" page.
  *
- * [onSessionActive] hears when the guided player takes the page over and when it gives it
- * back: the player wants the whole screen, with nothing above or below it. [below] is drawn
- * under the list, for whatever else belongs on the page.
+ * [onSessionActive] hears when the guided player or the finish page takes the page over and
+ * when it gives it back: both want the whole screen, with nothing above or below them.
+ * [calories] and [protein] are what is eaten today against its target, for the finish page,
+ * where [onFood] opens Food and [onToday] leads back to Today. Both are called with nothing
+ * left to ask about. [below] is drawn under the list, for whatever else belongs on the page.
  */
 @Composable
 fun TrainingScreen(
     kind: SessionKind,
     repository: TrainingRepository,
     onSessionActive: (Boolean) -> Unit,
+    calories: Amount? = null,
+    protein: Amount? = null,
+    onFood: () -> Unit = {},
+    onToday: () -> Unit = {},
     below: @Composable () -> Unit = {},
 ) {
     val scope = rememberCoroutineScope()
@@ -101,9 +111,11 @@ fun TrainingScreen(
     var way by rememberSaveable { mutableStateOf(Way.List) }
     // The exercise a session opens on, fixed when it starts so that logging doesn't move it.
     var startAt by rememberSaveable { mutableStateOf<String?>(null) }
-    // True while a guided exercise runs, when leaving would stop its timer.
-    var running by remember { mutableStateOf(false) }
-    var asking by remember { mutableStateOf(false) }
+    // When the session on show was started, in milliseconds since 1970. The finish page works
+    // everything else out of the stored sets, so this is all of a session that is kept.
+    var startedAt by rememberSaveable { mutableStateOf(0L) }
+    // How many stored rows there must be once the last save has come back around from the storage.
+    var rowsExpected by remember { mutableStateOf(0) }
     var openId by rememberSaveable { mutableStateOf<String?>(null) }
     var records by rememberSaveable { mutableStateOf(false) }
 
@@ -115,18 +127,27 @@ fun TrainingScreen(
     fun start(next: Way) {
         // The first exercise still open today, or the first of all once every one is logged.
         startAt = exercises.firstOrNull { it.id !in done.orEmpty() }?.id ?: exercises.firstOrNull()?.id
+        startedAt = System.currentTimeMillis()
         way = next
     }
 
+    // The session asks by itself before sets are lost, so by now the user has decided.
     fun leave() {
-        if (running) asking = true else way = Way.List
+        way = Way.List
     }
 
-    val guiding = way == Way.Guided && all != null && done != null
+    val stored by rememberUpdatedState(all)
+    suspend fun save(entry: WorkoutEntryEntity) {
+        val before = stored?.size ?: 0
+        repository.saveWorkout(entry)
+        rowsExpected = before + 1
+    }
+
+    val wholeScreen = (way == Way.Guided || way == Way.Finished) && all != null && done != null
     val tell by rememberUpdatedState(onSessionActive)
-    DisposableEffect(guiding) {
-        tell(guiding)
-        onDispose { if (guiding) tell(false) }
+    DisposableEffect(wholeScreen) {
+        tell(wholeScreen)
+        onDispose { if (wholeScreen) tell(false) }
     }
 
     if (way == Way.List || all == null || done == null) {
@@ -141,18 +162,43 @@ fun TrainingScreen(
             onLog = { start(Way.Log) },
             below = below,
         )
+    } else if (way == Way.Finished) {
+        // The time stops with the last save. Only turning the phone, which starts the page over, moves it.
+        val now = remember { Instant.now() }
+        val summary = remember(exercises, all, today, startedAt, now) {
+            SessionFinish.summary(
+                planned = exercises.map { it.id },
+                today = all.filter { it.date == today },
+                earlier = all.filter { it.date < today },
+                startedAt = if (startedAt > 0L) Instant.ofEpochMilli(startedAt) else now,
+                now = now,
+            )
+        }
+        // The row just saved reaches the list a moment after its save. The page waits that moment
+        // out with nothing on it, so the count never shows one short and then jumps.
+        if (all.size >= rowsExpected) SessionFinished(
+            session = plan,
+            summary = summary,
+            plannedSets = remember(exercises) { exercises.sumOf { it.drillPlan().sets } },
+            next = remember(today) { WeekPlan.nextSession(LocalDate.parse(today).dayOfWeek) },
+            calories = calories,
+            protein = protein,
+            // The page goes back to its list first, so that coming back to Train doesn't show this again.
+            onFood = { way = Way.List; onFood() },
+            onToday = { way = Way.List; onToday() },
+        )
     } else if (way == Way.Guided) {
         // The player has the page to itself, edge to edge. Its own Back and close button lead to leave().
         TrainingSession(
             exercises = exercises,
             completed = done,
             history = all,
-            onSave = repository::saveWorkout,
-            onSessionActive = { running = it },
+            onSave = ::save,
+            onSessionActive = {},
             guidedOnly = true,
             startAt = startAt,
             onLeave = ::leave,
-            covered = asking,
+            onFinished = { way = Way.Finished },
         )
     } else {
         // Back returns to the list first. Only from there does it leave the page.
@@ -163,10 +209,11 @@ fun TrainingScreen(
                 exercises = exercises,
                 completed = done,
                 history = all,
-                onSave = repository::saveWorkout,
+                onSave = ::save,
                 onSessionActive = {},
                 guidedOnly = false,
                 startAt = startAt,
+                onFinished = { way = Way.Finished },
             )
             Spacer(Modifier.height(Space.x16))
         }
@@ -181,21 +228,10 @@ fun TrainingScreen(
             ExerciseReferenceDialog(open, onRecords = { records = true }) { openId = null }
         }
     }
-    if (asking) {
-        LeaveDialog(
-            onStay = { asking = false },
-            onLeave = {
-                asking = false
-                way = Way.List
-            },
-            title = "Leave this exercise?",
-            detail = "Its timer stops here. Sets you already logged stay saved.",
-        )
-    }
 }
 
-/** How the page is being used: reading the list, or going through the session with the timer or without it. */
-private enum class Way { List, Guided, Log }
+/** How the page is being used: reading the list, going through the session with the timer or without it, or looking at how it went. */
+private enum class Way { List, Guided, Log, Finished }
 
 /** What one row of the list says about its exercise. */
 private class ExerciseRow(val exercise: Exercise, val setsAndReps: String, val lastLoad: String, val doneToday: Boolean)

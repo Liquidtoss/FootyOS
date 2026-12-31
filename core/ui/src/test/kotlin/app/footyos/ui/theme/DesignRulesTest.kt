@@ -206,13 +206,11 @@ class DesignRulesTest {
          */
         val NOT_YET: Set<String> = setOf(
             "app/src/main/java/app/footyos/ui/TodayScreen.kt",
-            "core/clips/src/main/kotlin/app/footyos/ui/components/ExerciseReferenceDialog.kt",
             "core/ui/src/main/kotlin/app/footyos/ui/components/Layout.kt",
             "feature/nutrition/src/main/kotlin/app/footyos/nutrition/GeminiSetup.kt",
             "feature/nutrition/src/main/kotlin/app/footyos/nutrition/MealPhotoCard.kt",
             "feature/nutrition/src/main/kotlin/app/footyos/nutrition/NutritionScreen.kt",
             "feature/progress/src/main/kotlin/app/footyos/progress/WeightChart.kt",
-            "feature/training/src/main/kotlin/app/footyos/training/TrainingSession.kt",
         )
     }
 }

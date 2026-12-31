@@ -121,8 +121,9 @@ fun FootyOsApp(link: Uri?, onLinkOpened: () -> Unit) {
                                 onGym = { gym = it; move(nav.open(Destination.Training)) },
                                 onFullScreen = { fullScreen = it },
                                 onUnsaved = { unsaved = it },
-                                // Nothing is left to lose by then, so this goes without asking.
-                                onMatchSaved = { go(nav.open(Destination.Progress)) })
+                                // Nothing is left to lose by then, so these two go without asking.
+                                onMatchSaved = { go(nav.open(Destination.Progress)) },
+                                onSessionDone = { go(nav.open(it)) })
                         }
                     }
                 }
@@ -166,6 +167,7 @@ private fun Page(
     onFullScreen: (Boolean) -> Unit,
     onUnsaved: (Boolean) -> Unit,
     onMatchSaved: () -> Unit,
+    onSessionDone: (Destination) -> Unit,
 ) {
     when (showing) {
         Destination.Today -> TodayScreen(container.settingsRepository, container.weightRepository, messages, open)
@@ -177,8 +179,11 @@ private fun Page(
             fullScreen = fullScreen,
             onFullScreen = onFullScreen,
             training = container.trainingRepository,
+            nutrition = container.nutrition.repository,
+            settings = container.settingsRepository,
             messages = messages,
             onMatch = { open(Destination.Match) },
+            onDone = onSessionDone,
         )
         Destination.Progress -> ProgressScreen(container.settingsRepository, container.weightRepository, container.matchRepository, container.trainingRepository, messages)
         Destination.Schedule -> ScheduleScreen(container.reminderScheduler, container.settingsRepository, messages)

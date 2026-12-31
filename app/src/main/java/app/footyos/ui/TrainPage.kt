@@ -27,9 +27,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.Role
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.footyos.data.NutritionRepository
+import app.footyos.data.SettingsRepository
 import app.footyos.data.TrainingRepository
 import app.footyos.data.local.PerformanceTestEntity
+import app.footyos.domain.Amount
 import app.footyos.domain.Limits
+import app.footyos.domain.PerformancePlan
 import app.footyos.domain.SessionKind
 import app.footyos.football.FootballScreen
 import app.footyos.training.TrainingScreen
@@ -48,7 +53,7 @@ import java.util.Locale
  * The Train tab: a switch between the week's three sessions over the session itself. [page]
  * is Soccer for the ball session and Training for the gym, where [gym] says which of the two.
  * The switch goes away while [fullScreen], so a session in progress can't be swapped by a slip
- * of the thumb.
+ * of the thumb. A finished gym session leaves through [onDone], for Today or for Food.
  */
 @Composable
 internal fun TrainPage(
@@ -58,8 +63,11 @@ internal fun TrainPage(
     fullScreen: Boolean,
     onFullScreen: (Boolean) -> Unit,
     training: TrainingRepository,
+    nutrition: NutritionRepository,
+    settings: SettingsRepository,
     messages: Messages,
     onMatch: () -> Unit,
+    onDone: (Destination) -> Unit,
 ) {
     val picked = if (page == Destination.Soccer) SessionKind.Ball else gym
     Column(Modifier.fillMaxSize()) {
@@ -68,11 +76,39 @@ internal fun TrainPage(
             FootballScreen(onMatch)
         } else {
             // Each gym session keeps its own place: what is open in one doesn't carry over to the other.
+            val food = foodToday(nutrition, settings)
             key(picked) {
-                TrainingScreen(picked, training, onFullScreen) { UnderTheExercises(training, messages) }
+                TrainingScreen(
+                    kind = picked,
+                    repository = training,
+                    onSessionActive = onFullScreen,
+                    calories = food?.first,
+                    protein = food?.second,
+                    onFood = { onDone(Destination.Nutrition) },
+                    onToday = { onDone(Destination.Today) },
+                ) { UnderTheExercises(training, messages) }
             }
         }
     }
+}
+
+/**
+ * Today's calories and protein, eaten against target, or null until both are read. It adds up
+ * what the Food page adds up, and stands in until the app has one place that does.
+ */
+@Composable
+private fun foodToday(nutrition: NutritionRepository, settings: SettingsRepository): Pair<Amount, Amount>? {
+    val today = remember { LocalDate.now() }
+    val date = today.toString()
+    val targets by settings.settings.collectAsStateWithLifecycle(null)
+    val meals by remember(nutrition, date) { nutrition.meals(date) }.collectAsStateWithLifecycle(null)
+    val entered by remember(nutrition, date) { nutrition.dayTotals(date) }.collectAsStateWithLifecycle(null)
+    val target = targets ?: return null
+    val eaten = meals ?: return null
+    return Pair(
+        Amount(eaten.sumOf { it.calories } + (entered?.calories ?: 0), PerformancePlan.calories(today.dayOfWeek, target.calorieOffset)),
+        Amount(eaten.sumOf { it.proteinGrams } + (entered?.proteinGrams ?: 0), target.proteinTargetGrams),
+    )
 }
 
 /** Ball, Power and Upper side by side, each with its day of the week. The picked one is in ink. */
