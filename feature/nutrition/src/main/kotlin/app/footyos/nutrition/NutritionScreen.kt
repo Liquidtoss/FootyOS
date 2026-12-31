@@ -1,7 +1,6 @@
 package app.footyos.nutrition
 
 import android.graphics.Bitmap
-import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -18,21 +17,22 @@ import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
@@ -52,6 +52,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import app.footyos.data.FoodToday
 import app.footyos.data.local.MealEntryEntity
+import app.footyos.data.local.MealEstimateEntity
 import app.footyos.data.macros
 import app.footyos.domain.DayFood
 import app.footyos.photos.MealPhotos
@@ -66,58 +67,129 @@ import app.footyos.ui.theme.MainButton
 import app.footyos.ui.theme.QuietButton
 import app.footyos.ui.theme.Space
 import java.time.LocalDate
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /**
  * The Food tab. It opens on what is left to eat today, with the day's meals under it. From
  * there a meal is added with the camera, from the phone's pictures or by typing, and the icon
  * at the top leads to the goals and the setup of photo estimates.
+ *
+ * A meal from a photo takes the whole screen. [onFullScreen] hears when it does, so the bar at
+ * the bottom makes room, and [onUnsaved] that leaving the tab then would lose something.
  */
 @Composable
-fun NutritionScreen(dependencies: NutritionDependencies, messages: Messages) {
+fun NutritionScreen(
+    dependencies: NutritionDependencies,
+    messages: Messages,
+    onFullScreen: (Boolean) -> Unit = {},
+    onUnsaved: (Boolean) -> Unit = {},
+) {
     val viewModel = viewModel { NutritionViewModel(dependencies.repository, dependencies.settings) }
     val day by viewModel.day.collectAsStateWithLifecycle()
+    val configured by dependencies.geminiKeys.configured.collectAsStateWithLifecycle()
     var page by rememberSaveable { mutableStateOf(FoodPage.Overview) }
-    // What the meal page has yet to do as it opens. Saved, so that turning the phone doesn't open the camera again.
-    var start by rememberSaveable { mutableStateOf<MealStart?>(null) }
-    // A meal that is half entered waits here while the numbers are looked at, and is there again on the way back.
+    // A meal that is half typed waits here while another page is looked at, and is there again on the way back.
     val kept = rememberSaveableStateHolder()
+    val scope = rememberCoroutineScope()
+    var saving by remember { mutableStateOf(false) }
 
-    when (page) {
+    // The photo draft, the camera and the picture chooser are held here, above the pages. They
+    // stay composed whichever page shows and while the camera is open, so a photo that comes
+    // back always has someone to take it. Taking or choosing a photo sends nothing.
+    val draft = rememberMealDraft(dependencies.geminiAnalysis)
+    val camera = rememberMealCamera(draft, onPhoto = { page = FoodPage.Meal }, onProblem = { messages.show(it) })
+    val flow = draft.flow.withKey(configured)
+    val today = (day as? Load.Ready)?.value
+
+    // The pages that belong to a photo show only while there is one. Without it they fall back to the overview.
+    val showing = if (flow.photo == null && page == FoodPage.Meal) FoodPage.Overview else page
+    val whole = showing == FoodPage.Meal
+    val tellWhole by rememberUpdatedState(onFullScreen)
+    val tellUnsaved by rememberUpdatedState(onUnsaved)
+    DisposableEffect(whole) {
+        tellWhole(whole)
+        tellUnsaved(whole)
+        onDispose {
+            if (whole) {
+                tellWhole(false)
+                tellUnsaved(false)
+            }
+        }
+    }
+
+    /** Saves [meal], says so and returns to the overview. A meal that can't be saved stays where it is. */
+    fun save(meal: MealEntryEntity, fromLabels: MealEstimateEntity?, onSaved: () -> Unit) {
+        if (saving) return
+        saving = true
+        scope.launch {
+            try {
+                viewModel.saveMeal(meal, fromLabels)
+                onSaved()
+                page = FoodPage.Overview
+                messages.show("Meal saved: ${FoodText.grouped(meal.calories)} kcal")
+            } catch (cancel: CancellationException) {
+                throw cancel
+            } catch (_: Exception) {
+                messages.show("The meal wasn't saved. It is still here, so try again.")
+            } finally {
+                saving = false
+            }
+        }
+    }
+
+    when (showing) {
         FoodPage.Overview -> FoodOverview(
             day = day,
+            adding = draft.busy,
             onGoals = { page = FoodPage.Goals },
-            onAdd = {
-                start = it
-                page = FoodPage.Meal
-            },
+            onPhoto = camera.take,
+            onChoose = camera.choose,
+            onType = { page = FoodPage.Type },
             onDelete = { meal ->
                 messages.confirm("${meal.name} deleted", undo = { deleted -> deleted?.let { viewModel.restoreMeal(it) } }) { viewModel.deleteMeal(meal.id) }
             },
         )
-        FoodPage.Meal -> {
-            // Back returns to the numbers first. Only from there does it leave the tab.
-            BackHandler { page = FoodPage.Overview }
-            Column(Modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState()).padding(horizontal = Space.x16)) {
-                IconChip(Icons.AutoMirrored.Filled.ArrowBack, "Back to Food", { page = FoodPage.Overview }, Modifier.padding(vertical = Space.x8))
-                Text("Add a meal", Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineLarge, color = LocalFootyColors.current.ink)
-                Spacer(Modifier.height(Space.x16))
-                kept.SaveableStateProvider(MEAL_DRAFT) {
-                    MealPhotoCard(
-                        geminiKeys = dependencies.geminiKeys,
-                        geminiAnalysis = dependencies.geminiAnalysis,
-                        start = start,
-                        onStarted = { start = null },
-                        onSave = { meal, offline ->
-                            viewModel.saveMeal(meal, offline)
-                            messages.show("Meal saved: ${FoodText.grouped(meal.calories)} kcal")
-                            page = FoodPage.Overview
-                        },
-                    )
-                }
-                Spacer(Modifier.height(Space.x16))
-            }
+        FoodPage.Meal -> MealPhotoScreen(
+            flow = flow,
+            draft = draft,
+            day = today?.food,
+            saving = saving,
+            // Back gives the photo up and returns to the numbers. Only from there does Back leave the tab.
+            onBack = {
+                draft.discard()
+                page = FoodPage.Overview
+            },
+            onType = { page = FoodPage.Type },
+            onSetup = { page = FoodPage.Goals },
+            onSave = { estimate ->
+                val photo = flow.photo
+                val meal = MealEntryEntity(
+                    draft.id, (today?.date ?: LocalDate.now()).toString(), estimate.name.trim(), photo,
+                    estimate.macros.calories, estimate.macros.protein, estimate.macros.carbs, estimate.macros.fat,
+                    source = "gemini (user confirmed)",
+                )
+                save(meal, null, onSaved = draft::saved)
+            },
+        )
+        FoodPage.Type -> kept.SaveableStateProvider(TYPED_MEAL) {
+            TypedMeal(
+                photo = flow.photo,
+                estimateSeen = flow.estimate != null,
+                date = today?.date ?: LocalDate.now(),
+                saving = saving,
+                // With a photo, typing was the way on from it, and Back leads to it again.
+                onBack = { page = if (flow.photo == null) FoodPage.Overview else FoodPage.Meal },
+                onSave = { meal, fromLabels ->
+                    save(meal, fromLabels) {
+                        // The photo now belongs to the meal, and the fields start empty the next time.
+                        draft.saved()
+                        kept.removeState(TYPED_MEAL)
+                    }
+                },
+            )
         }
         FoodPage.Goals -> FoodGoals(
             day = day,
@@ -125,27 +197,36 @@ fun NutritionScreen(dependencies: NutritionDependencies, messages: Messages) {
             onSave = { protein, carbs, fat ->
                 messages.confirm("Daily goals saved") {
                     viewModel.saveMacroGoals(protein, carbs, fat)
-                    page = FoodPage.Overview
+                    page = if (flow.photo == null) FoodPage.Overview else FoodPage.Meal
                 }
             },
             onClear = { old ->
                 messages.confirm("Previous daily totals cleared", undo = { _: Unit -> viewModel.restoreDayTotals(old) }) { viewModel.clearDayTotals(old) }
             },
-            onBack = { page = FoodPage.Overview },
+            // Opened from a photo to set a key up, it leads back to that photo.
+            onBack = { page = if (flow.photo == null) FoodPage.Overview else FoodPage.Meal },
         )
     }
 }
 
-/** The Food tab's own pages. It opens on the overview, and Back leads there from the other two. */
-private enum class FoodPage { Overview, Meal, Goals }
+/** The Food tab's own pages. It opens on the overview, and Back leads there in the end from every other one. */
+private enum class FoodPage { Overview, Meal, Type, Goals }
 
-private const val MEAL_DRAFT = "meal"
+private const val TYPED_MEAL = "typed"
 
 private const val KEPT_DAYS = MealPhotos.RETENTION_MS / (24L * 60 * 60 * 1000)
 
-/** What is left today, the day's meals, and the three ways to add one. */
+/** What is left today, the day's meals, and the three ways to add one. [adding] is true while a photo is on its way in. */
 @Composable
-private fun FoodOverview(day: Load<FoodToday>, onGoals: () -> Unit, onAdd: (MealStart) -> Unit, onDelete: (MealEntryEntity) -> Unit) {
+private fun FoodOverview(
+    day: Load<FoodToday>,
+    adding: Boolean,
+    onGoals: () -> Unit,
+    onPhoto: () -> Unit,
+    onChoose: () -> Unit,
+    onType: () -> Unit,
+    onDelete: (MealEntryEntity) -> Unit,
+) {
     val colors = LocalFootyColors.current
     // The date the numbers are for. Until they are read, the phone's own date stands in for the line at the top.
     val date = (day as? Load.Ready)?.value?.date ?: remember { LocalDate.now() }
@@ -177,10 +258,11 @@ private fun FoodOverview(day: Load<FoodToday>, onGoals: () -> Unit, onAdd: (Meal
         }
         // Below the list and outside its scrolling, where a thumb reaches them at any scroll position.
         Column(Modifier.padding(Space.x16), verticalArrangement = Arrangement.spacedBy(Space.x8)) {
-            MainButton("Photograph a meal", { onAdd(MealStart.Camera) })
+            // While one photo is on its way in, a second one can't be started.
+            MainButton("Photograph a meal", onPhoto, enabled = !adding)
             Row(horizontalArrangement = Arrangement.spacedBy(Space.x8)) {
-                QuietButton("Choose photo", { onAdd(MealStart.Gallery) }, Modifier.weight(1f))
-                QuietButton("Type it in", { onAdd(MealStart.Type) }, Modifier.weight(1f))
+                QuietButton("Choose photo", onChoose, Modifier.weight(1f), enabled = !adding)
+                QuietButton("Type it in", onType, Modifier.weight(1f))
             }
         }
     }

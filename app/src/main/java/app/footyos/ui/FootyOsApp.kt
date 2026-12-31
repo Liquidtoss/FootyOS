@@ -65,9 +65,9 @@ fun FootyOsApp(link: Uri?, onLinkOpened: () -> Unit) {
     }
     // Which of the two gym sessions the Training page shows.
     var gym by rememberSaveable { mutableStateOf(firstSession(today, GymKinds).kind) }
-    // True while the page on show has taken the whole screen, as a guided exercise does while it runs.
+    // True while the page on show has taken the whole screen, as a guided exercise does while it runs and a meal photo does.
     var fullScreen by remember { mutableStateOf(false) }
-    // True while the match review on show holds changes that aren't saved.
+    // True while the match review or the meal photo on show holds something that isn't saved.
     var unsaved by remember { mutableStateOf(false) }
     // Where the user asked to go while either was so. It waits for their answer.
     var leaveFor by remember { mutableStateOf<NavState?>(null) }
@@ -171,7 +171,7 @@ private fun Page(
 ) {
     when (showing) {
         Destination.Today -> TodayScreen(container.settingsRepository, container.weightRepository, messages, open)
-        Destination.Nutrition -> NutritionScreen(container.nutrition, messages)
+        Destination.Nutrition -> NutritionScreen(container.nutrition, messages, onFullScreen = onFullScreen, onUnsaved = onUnsaved)
         Destination.Training, Destination.Soccer -> TrainPage(
             page = showing,
             gym = gym,
