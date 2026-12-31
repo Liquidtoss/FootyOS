@@ -14,6 +14,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.app.NotificationManagerCompat
+import app.footyos.domain.PlanDay
+import app.footyos.domain.WeekPlan
 import app.footyos.reminders.ReminderRequest
 import app.footyos.reminders.ReminderScheduler
 import app.footyos.ui.components.Messages
@@ -22,6 +24,7 @@ import app.footyos.ui.components.PlanRow
 import app.footyos.ui.components.ScreenColumn
 import app.footyos.ui.components.SectionCard
 import java.time.DayOfWeek
+import java.time.LocalTime
 import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
 
@@ -43,22 +46,19 @@ fun ScheduleScreen(reminders: ReminderScheduler, messages: Messages) {
     ScreenColumn {
         PageHeading("Make room for better", "YOUR WEEK")
         SectionCard("Weekly anchors") {
-            PlanRow("TUE", "Match night", "8–10 pm · 11v11")
-            PlanRow("THU", "Winger development", "8 pm · Technique + speed")
-            PlanRow("SAT", "Weekend football", "7–9 am · 11v11")
-            PlanRow("SUN", "Back on the pitch", "7–9 am · 11v11")
+            anchors.forEach { PlanRow(it.day.name.take(3), it.title, it.timeText) }
         }
         SectionCard("Notifications") {
             Button(onClick = { askThenSay("Notifications are on") }) { Text("Enable reminders") }
             OutlinedButton(onClick = {
-                val time = nextOccurrence(DayOfWeek.THURSDAY, 19, 30)
+                val time = nextOccurrence(thursday.day, thursdayStart.minusMinutes(REMINDER_LEAD_MINUTES))
                 reminders.schedule(
                     ReminderRequest(
                         id = 400,
-                        title = "Winger development",
+                        title = thursday.title,
                         body = "Speed → left foot → first touch → 1v1 → finishing",
                         triggerAtMillis = time.toInstant().toEpochMilli(),
-                        deepLink = "footyos://open/soccer",
+                        deepLink = thursdayLink,
                     ),
                 )
                 askThenSay("Reminder set for ${time.format(DateTimeFormatter.ofPattern("EEEE d MMMM, HH:mm"))}")
@@ -67,10 +67,10 @@ fun ScheduleScreen(reminders: ReminderScheduler, messages: Messages) {
         SectionCard("Calendar") {
             Button(onClick = {
                 val draft = CalendarEventDraft(
-                    title = "FootyOS • Winger development",
-                    start = nextOccurrence(DayOfWeek.THURSDAY, 20, 0),
+                    title = "FootyOS • ${thursday.title}",
+                    start = nextOccurrence(thursday.day, thursdayStart),
                     durationMinutes = 90,
-                    deepLink = "footyos://open/soccer",
+                    deepLink = thursdayLink,
                 )
                 context.startActivity(CalendarEvents.insertIntent(context, draft))
             }) { Text("Add Thursday to calendar") }
@@ -81,8 +81,17 @@ fun ScheduleScreen(reminders: ReminderScheduler, messages: Messages) {
 
 private const val NOTIFICATIONS_OFF = "Notifications are off, so reminders can't appear. Turn them on for FootyOS in Android settings."
 
-private fun nextOccurrence(day: DayOfWeek, hour: Int, minute: Int): ZonedDateTime {
-    var date = ZonedDateTime.now().withHour(hour).withMinute(minute).withSecond(0).withNano(0)
+private const val REMINDER_LEAD_MINUTES = 30L
+
+/** The days with a set hour, which are the ones the week is planned around. */
+private val anchors: List<PlanDay> = WeekPlan.days.filter { it.start != null }
+
+private val thursday: PlanDay = WeekPlan.on(DayOfWeek.THURSDAY)
+private val thursdayStart: LocalTime = checkNotNull(thursday.start) { "Thursday's session needs a start time" }
+private val thursdayLink = "footyos://open/${thursday.link}"
+
+private fun nextOccurrence(day: DayOfWeek, at: LocalTime): ZonedDateTime {
+    var date = ZonedDateTime.now().with(at)
     while (date.dayOfWeek != day || !date.isAfter(ZonedDateTime.now())) date = date.plusDays(1)
     return date
 }

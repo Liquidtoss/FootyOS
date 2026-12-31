@@ -20,6 +20,7 @@ import app.footyos.data.SettingsRepository
 import app.footyos.data.WeightRepository
 import app.footyos.domain.Limits
 import app.footyos.domain.PerformancePlan
+import app.footyos.domain.WeekPlan
 import app.footyos.domain.adviceText
 import app.footyos.ui.components.DecimalField
 import app.footyos.ui.components.HeroCard
@@ -40,7 +41,7 @@ internal fun TodayScreen(settings: SettingsRepository, weights: WeightRepository
     val calories = PerformancePlan.calories(day, state.settings.calorieOffset)
     ScreenColumn {
         PageHeading("Your daily edge", LocalDate.now().format(DateTimeFormatter.ofPattern("EEEE, d MMMM")))
-        HeroCard("TODAY’S FOCUS", todayTraining(day), "Build strength. Move better. Show up ready.") {
+        HeroCard("TODAY’S FOCUS", focusText(day), "Build strength. Move better. Show up ready.") {
             Button(onClick = { navigate(if (day in listOf(DayOfWeek.MONDAY, DayOfWeek.WEDNESDAY, DayOfWeek.FRIDAY)) Destination.Training else Destination.Soccer) }, modifier = Modifier.fillMaxWidth()) { Text("View your session") }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -76,11 +77,8 @@ private fun QuickWeight(viewModel: TodayViewModel, messages: Messages) {
     }
 }
 
-private fun todayTraining(day: DayOfWeek): String = when (day) {
-    DayOfWeek.MONDAY -> "Recovery + upper body + prehab"
-    DayOfWeek.TUESDAY -> "11v11 match • 8–10 pm"
-    DayOfWeek.WEDNESDAY -> "Main strength + power"
-    DayOfWeek.THURSDAY -> "Left-winger technical + speed • 8 pm"
-    DayOfWeek.FRIDAY -> "Walking + mobility + recovery"
-    DayOfWeek.SATURDAY, DayOfWeek.SUNDAY -> "11v11 match • 7–9 am"
+/** The session's title, with its time when the day has a set hour. */
+private fun focusText(day: DayOfWeek): String {
+    val session = WeekPlan.on(day)
+    return if (session.start == null) session.title else "${session.title}, ${session.timeText}"
 }
