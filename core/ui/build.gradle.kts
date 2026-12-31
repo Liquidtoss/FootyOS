@@ -20,3 +20,12 @@ dependencies {
     api("androidx.lifecycle:lifecycle-viewmodel-ktx:2.10.0")
     testImplementation("junit:junit:4.13.2")
 }
+
+// DesignRulesTest reads the main sources of every module and the app's window themes,
+// so a change to any of them has to run it again.
+val designRuleSources = rootProject.subprojects.map { module ->
+    fileTree(module.projectDir.resolve("src/main")) { include("**/*.kt", "res/values*/themes.xml") }
+}
+tasks.withType<Test>().configureEach {
+    inputs.files(designRuleSources).withPropertyName("designRuleSources").withPathSensitivity(PathSensitivity.RELATIVE)
+}
