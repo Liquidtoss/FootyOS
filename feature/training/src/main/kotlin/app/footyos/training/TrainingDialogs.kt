@@ -38,6 +38,7 @@ import app.footyos.domain.Exercise
 import app.footyos.domain.TrainingRecords
 import app.footyos.ui.components.FigureCredit
 import app.footyos.ui.theme.LocalFootyColors
+import app.footyos.ui.theme.MainButton
 import app.footyos.ui.theme.QuietButton
 import app.footyos.ui.theme.Space
 import java.time.LocalDate
@@ -74,9 +75,10 @@ internal fun LeaveExerciseDialog(sets: Int?, detail: String, onLog: () -> Unit, 
         title = "Leave this exercise?",
         onDismiss = onStay,
         buttons = {
-            if (sets != null) QuietButton(LogRules.logSets(sets), onLog, Modifier.fillMaxWidth())
-            QuietButton("Leave without saving", onLeave, Modifier.fillMaxWidth())
+            // Keeping the finished sets is what most leave for, so it is the one main button here.
+            if (sets != null) MainButton(LogRules.logSets(sets), onLog)
             QuietButton("Keep going", onStay, Modifier.fillMaxWidth())
+            QuietButton("Leave without saving", onLeave, Modifier.fillMaxWidth())
         },
     ) {
         Text(detail, style = MaterialTheme.typography.bodyLarge)

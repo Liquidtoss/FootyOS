@@ -6,6 +6,7 @@ import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -17,6 +18,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
@@ -33,9 +35,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import androidx.core.app.NotificationManagerCompat
 import androidx.lifecycle.compose.LifecycleResumeEffect
@@ -226,8 +230,22 @@ private fun DayRow(plan: PlanDay, calories: Int, isToday: Boolean, remind: Boole
             Text(plan.title, style = MaterialTheme.typography.titleMedium, color = colors.ink)
             Text(WeekRows.detail(plan, calories), style = MaterialTheme.typography.bodyMedium, color = colors.mute)
         }
+        // The square around the switch is what takes the tap and what a screen reader meets: it
+        // carries the name, the state as drawn, and a full touch target. The switch inside only draws.
         // Material's own colors: the theme gives its switches ink and mute, never orange.
-        Switch(remind, onRemind, Modifier.semantics { contentDescription = "Remind me, $name" })
+        val touches = remember { MutableInteractionSource() }
+        Box(
+            Modifier
+                .defaultMinSize(minWidth = Space.x48, minHeight = Space.x48)
+                .toggleable(remind, interactionSource = touches, indication = null, role = Role.Switch, onValueChange = onRemind)
+                .semantics {
+                    contentDescription = "Remind me, $name"
+                    stateDescription = if (remind) "On" else "Off"
+                },
+            contentAlignment = Alignment.Center,
+        ) {
+            Switch(remind, onCheckedChange = null, interactionSource = touches)
+        }
     }
 }
 

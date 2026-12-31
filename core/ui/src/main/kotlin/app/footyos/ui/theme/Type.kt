@@ -36,7 +36,9 @@ fun inter(sp: Int): FontFamily = InterBySize.getValue(sp.coerceIn(14, 32))
 
 // Sizes and line heights come in as plain numbers: the size from the scale, the line height
 // a multiple of four. Large text gets tighter lines and letters, and digits keep one width
-// so numbers that change don't shift.
+// so numbers that change don't shift. Inter's "tnum" also swaps the hyphen for one as wide as
+// a digit, which pulls "weigh-in" apart. The bundled font has that one swap taken out by
+// tools/tight_hyphen.py: run it again whenever the font file is replaced.
 private fun style(size: Int, line: Int, weight: FontWeight) = TextStyle(
     fontFamily = inter(size),
     fontWeight = weight,

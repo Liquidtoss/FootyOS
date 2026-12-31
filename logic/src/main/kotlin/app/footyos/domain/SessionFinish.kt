@@ -8,12 +8,18 @@ import java.time.Instant
  * the [minutes] it took, and one line in [bests] for each exercise that set a personal best.
  */
 data class FinishSummary(val done: Int, val total: Int, val sets: Int, val minutes: Int, val bests: List<String>) {
-    /** The one sentence under the count. */
+    /**
+     * The one sentence under the count. Only a session with every exercise logged is done.
+     * One that was left before that ended early, and says where the open exercises are.
+     */
     val headline: String
-        get() = when (bests.size) {
-            0 -> "Session done."
-            1 -> "Session done, with one new best."
-            else -> "Session done, with ${bests.size} new bests."
+        get() {
+            val bests = when (bests.size) {
+                0 -> ""
+                1 -> ", with one new best"
+                else -> ", with ${bests.size} new bests"
+            }
+            return if (done >= total) "Session done$bests." else "Session ended early$bests. The rest stays on the list."
         }
 }
 

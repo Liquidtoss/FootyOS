@@ -37,7 +37,8 @@ class SessionFinishTest {
         assertEquals(7, result.sets)
         assertEquals(48, result.minutes)
         assertEquals(listOf("Kettlebell swing: Weight PB • +2 lb"), result.bests)
-        assertEquals("Session done, with one new best.", result.headline)
+        // Two of the three: not done, whatever was set on the way.
+        assertEquals("Session ended early, with one new best. The rest stays on the list.", result.headline)
     }
 
     @Test fun nothingLoggedIsAnEmptySummary() {
@@ -66,7 +67,7 @@ class SessionFinishTest {
     @Test fun aFirstSessionIsNoBest() {
         val result = summary(listOf(Logged("swing", sets = 4, loadLb = 53.0, reps = 8)))
         assertEquals(emptyList<String>(), result.bests)
-        assertEquals("Session done.", result.headline)
+        assertEquals("Session ended early. The rest stays on the list.", result.headline)
     }
 
     @Test fun aLoadThatOnlyMatchesTheBestIsNoBest() {
@@ -107,7 +108,7 @@ class SessionFinishTest {
         )
         val result = summary(today, earlier)
         assertEquals(listOf("Kettlebell swing: Weight PB • +9 lb", "Goblet squat: Weight PB • +9 lb"), result.bests)
-        assertEquals("Session done, with 2 new bests.", result.headline)
+        assertEquals("Session ended early, with 2 new bests. The rest stays on the list.", result.headline)
     }
 
     @Test fun headlineCountsTheBests() {
@@ -116,6 +117,25 @@ class SessionFinishTest {
         assertEquals("Session done, with one new best.", headline(listOf("a")))
         assertEquals("Session done, with 2 new bests.", headline(listOf("a", "b")))
         assertEquals("Session done, with 3 new bests.", headline(listOf("a", "b", "c")))
+    }
+
+    @Test fun onlyASessionWithEveryExerciseLoggedIsDone() {
+        fun headline(done: Int, total: Int, bests: List<String> = emptyList()) =
+            FinishSummary(done = done, total = total, sets = done * 3, minutes = 2, bests = bests).headline
+        val early = "Session ended early. The rest stays on the list."
+        assertEquals(early, headline(done = 2, total = 8))
+        assertEquals(early, headline(done = 7, total = 8))
+        assertEquals(early, headline(done = 0, total = 8))
+        assertEquals("Session done.", headline(done = 8, total = 8))
+        assertEquals("Session ended early, with one new best. The rest stays on the list.", headline(2, 8, listOf("a")))
+        assertEquals("Session ended early, with 3 new bests. The rest stays on the list.", headline(2, 8, listOf("a", "b", "c")))
+    }
+
+    @Test fun everyExerciseLoggedThroughTheSummaryIsDone() {
+        val today = planned.map { Logged(it, sets = 3) }
+        val result = summary(today)
+        assertEquals(3, result.done)
+        assertEquals("Session done.", result.headline)
     }
 
     @Test fun minutesRoundDown() {

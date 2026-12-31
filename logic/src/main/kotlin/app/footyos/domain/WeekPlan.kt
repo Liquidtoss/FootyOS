@@ -1,6 +1,7 @@
 package app.footyos.domain
 
 import java.time.DayOfWeek
+import java.time.LocalDateTime
 import java.time.LocalTime
 
 enum class SessionKind { Upper, Power, Ball, Match, Rest }
@@ -39,4 +40,18 @@ object WeekPlan {
     /** The first later day with something to do. It looks at the six days that follow, so never at `after`. */
     fun nextSession(after: DayOfWeek): PlanDay =
         (1L..6L).map { on(after.plus(it)) }.first { it.kind != SessionKind.Rest }
+
+    /**
+     * What comes next for someone who has just [finished] a session at [now]. That is today's
+     * own session while its set hour is still ahead, and otherwise the first later day with
+     * something to do. A session for any time of its day doesn't count once that day is here,
+     * as nothing says it is still to come. It is never [finished] itself, on whichever day
+     * that was done.
+     */
+    fun nextSession(now: LocalDateTime, finished: PlanDay): PlanDay {
+        val today = on(now.dayOfWeek)
+        val start = today.start
+        if (today != finished && today.kind != SessionKind.Rest && start != null && start.isAfter(now.toLocalTime())) return today
+        return (1L..6L).map { on(now.dayOfWeek.plus(it)) }.first { it.kind != SessionKind.Rest && it != finished }
+    }
 }

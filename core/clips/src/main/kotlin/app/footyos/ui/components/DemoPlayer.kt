@@ -13,10 +13,9 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.material3.FilterChip
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -65,10 +64,10 @@ fun DemoPlayer(demo: Demo, playing: Boolean = true) = key(demo.clip) {
     var rightWing by remember { mutableStateOf(false) }
     var failed by remember { mutableStateOf(false) }
     var clip by remember { mutableIntStateOf(demo.clip) }
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(Space.x8)) {
         if (failed) {
             Text("The demo couldn’t play. The written cues are still available.", Modifier.semantics { liveRegion = LiveRegionMode.Polite })
-            TextButton(onClick = { failed = false }) { Text("Retry demo") }
+            QuietButton("Retry demo", { failed = false })
         } else {
             key(clip) {
                 Clip(
@@ -82,19 +81,18 @@ fun DemoPlayer(demo: Demo, playing: Boolean = true) = key(demo.clip) {
                         .clip(MaterialTheme.shapes.medium),
                 )
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                TextButton(enabled = playing, onClick = { paused = !paused }) {
-                    Text(if (!playing) "Demo paused" else if (paused) "Play demo" else "Pause demo")
-                }
-                TextButton(onClick = { slow = !slow }, modifier = Modifier.semantics { contentDescription = if (slow) "Half speed" else "Normal speed" }) { Text(if (slow) "0.5×" else "1×") }
+            Row(horizontalArrangement = Arrangement.spacedBy(Space.x8)) {
+                QuietButton(if (!playing) "Demo paused" else if (paused) "Play demo" else "Pause demo", { paused = !paused }, enabled = playing)
+                QuietButton(if (slow) "0.5×" else "1×", { slow = !slow }, Modifier.semantics { contentDescription = if (slow) "Half speed" else "Normal speed" })
             }
-            if (demo.hasWings) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilterChip(selected = !rightWing, onClick = { rightWing = false }, label = { Text("Left wing") })
-                FilterChip(selected = rightWing, onClick = { rightWing = true }, label = { Text("Right wing") })
+            // The wing and the angle are choices: the one in ink is the one that plays.
+            if (demo.hasWings) Row(Modifier.selectableGroup(), horizontalArrangement = Arrangement.spacedBy(Space.x8)) {
+                QuietButton("Left wing", { rightWing = false }, selected = !rightWing)
+                QuietButton("Right wing", { rightWing = true }, selected = rightWing)
             }
-            if (demo.angles.isNotEmpty()) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                demo.angles.forEach { angle ->
-                    FilterChip(selected = clip == angle.clip, onClick = { clip = angle.clip }, label = { Text(angle.label) })
+            if (demo.angles.isNotEmpty()) {
+                FlowRow(Modifier.selectableGroup(), horizontalArrangement = Arrangement.spacedBy(Space.x8), verticalArrangement = Arrangement.spacedBy(Space.x8)) {
+                    demo.angles.forEach { angle -> QuietButton(angle.label, { clip = angle.clip }, selected = clip == angle.clip) }
                 }
             }
         }

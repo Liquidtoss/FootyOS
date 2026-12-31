@@ -113,7 +113,8 @@ fun FootballScreen(onReviewMatch: () -> Unit) {
     Move.entries.firstOrNull { it.name == playing }?.let { move ->
         AlertDialog(
             onDismissRequest = { playing = null },
-            confirmButton = { QuietButton("Close", { playing = null }) },
+            // As wide as the dialog, like the buttons of the other dialogs.
+            confirmButton = { QuietButton("Close", { playing = null }, Modifier.fillMaxWidth()) },
             title = { Text(move.demo.name) },
             text = {
                 Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(Space.x8)) {

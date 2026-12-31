@@ -38,6 +38,7 @@ import app.footyos.ui.theme.MainButton
 import app.footyos.ui.theme.Motion
 import app.footyos.ui.theme.Space
 import app.footyos.ui.theme.rise
+import java.time.DayOfWeek
 import java.time.format.TextStyle
 import java.util.Locale
 
@@ -48,7 +49,8 @@ import java.util.Locale
  * lead to Today.
  *
  * [calories] and [protein] are today's, eaten against target. Without them the food panel
- * only points to Food. [plannedSets] is how many sets the session asks for in all.
+ * only points to Food. [plannedSets] is how many sets the session asks for in all. [next] is
+ * the session that follows, and [today] the day it is, so one later today is called that.
  */
 @Composable
 internal fun SessionFinished(
@@ -56,6 +58,7 @@ internal fun SessionFinished(
     summary: FinishSummary,
     plannedSets: Int,
     next: PlanDay,
+    today: DayOfWeek,
     calories: Amount?,
     protein: Amount?,
     onFood: () -> Unit,
@@ -108,7 +111,7 @@ internal fun SessionFinished(
                 Text(FinishText.food(calories, protein), style = MaterialTheme.typography.bodyMedium, color = colors.mute)
             }
             Spacer(Modifier.height(Space.x24))
-            Text(FinishText.next(next), style = MaterialTheme.typography.bodyLarge, color = colors.ink)
+            Text(FinishText.next(next, today), style = MaterialTheme.typography.bodyLarge, color = colors.ink)
             Spacer(Modifier.height(Space.x16))
         }
         // Below the page and outside its scrolling, where a thumb reaches it.
@@ -144,10 +147,13 @@ internal object FinishText {
     /** "Wednesday, strength and power". English like the rest of the app's words, whatever the phone is set to. */
     fun session(day: PlanDay): String = "${dayName(day)}, ${LogRules.inSentence(day.title)}"
 
-    /** "Next: winger session, Thursday 8 pm." A session without a set hour is named with its day alone. */
-    fun next(day: PlanDay): String {
+    /**
+     * "Next: winger session, Thursday 8 pm." A session without a set hour is named with its day
+     * alone, and one that is on [today] is "today 8 pm".
+     */
+    fun next(day: PlanDay, today: DayOfWeek? = null): String {
         val time = if (day.start == null) "" else " ${day.timeText}"
-        return "Next: ${LogRules.inSentence(day.title)}, ${dayName(day)}$time."
+        return "Next: ${LogRules.inSentence(day.title)}, ${if (day.day == today) "today" else dayName(day)}$time."
     }
 
     private fun dayName(day: PlanDay): String = day.day.getDisplayName(TextStyle.FULL, Locale.ENGLISH)

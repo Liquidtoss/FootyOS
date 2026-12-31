@@ -17,6 +17,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -49,22 +50,28 @@ fun MainButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier,
     }
 }
 
-/** Any other button with words on it. It is as wide as its words unless told otherwise. */
+/**
+ * Any other button with words on it. It is as wide as its words unless told otherwise.
+ * Give [selected] where it is one of a few choices side by side: the chosen one is in ink,
+ * and a screen reader hears which one that is.
+ */
 @Composable
-fun QuietButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) {
+fun QuietButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, selected: Boolean? = null) {
     val colors = LocalFootyColors.current
+    val chosen = selected == true
     Box(
         modifier
             .defaultMinSize(minWidth = Target, minHeight = Target)
             .pressable(MaterialTheme.shapes.medium, enabled, onClick = onClick)
-            .background(colors.quiet)
+            .then(if (selected == null) Modifier else Modifier.semantics { this.selected = chosen })
+            .background(if (chosen) colors.ink else colors.quiet)
             .padding(horizontal = Space.x16, vertical = Space.x8),
         contentAlignment = Alignment.Center,
     ) {
         Text(
             text,
             style = MaterialTheme.typography.labelLarge,
-            color = if (enabled) colors.ink else colors.mute,
+            color = if (chosen) colors.ground else if (enabled) colors.ink else colors.mute,
             textAlign = TextAlign.Center,
         )
     }

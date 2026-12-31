@@ -121,6 +121,9 @@ class SessionTextTest {
         assertEquals("Next: 11v11 match, Tuesday 8–10 pm.", FinishText.next(WeekPlan.nextSession(DayOfWeek.MONDAY)))
         // A session for any time of its day is named without a time.
         assertEquals("Next: upper body, Monday.", FinishText.next(WeekPlan.on(DayOfWeek.MONDAY)))
+        // A session later on the day of finishing is called today's, and any other keeps its day's name.
+        assertEquals("Next: winger session, today 8 pm.", FinishText.next(WeekPlan.on(DayOfWeek.THURSDAY), today = DayOfWeek.THURSDAY))
+        assertEquals("Next: 11v11 match, Saturday 7–9 am.", FinishText.next(WeekPlan.on(DayOfWeek.SATURDAY), today = DayOfWeek.THURSDAY))
     }
 
     @Test fun theFinishPageShowsEveryBestThenTheSetsAndTheTime() {

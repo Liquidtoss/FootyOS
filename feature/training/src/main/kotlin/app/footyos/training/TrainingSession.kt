@@ -88,9 +88,10 @@ import kotlinx.coroutines.launch
  * false for plain logging. Left out, the way stored on the phone is taken. [startAt] is the
  * exercise to open on. With the guided timer asked for, its setup countdown starts at once.
  *
- * The two take their room differently. Plain logging is a column for a page that scrolls. The
- * guided player fills the room it is given, the clip in the top half, and wants a height to
- * fill. Its Back and its close button ask first when sets would be lost, and call [onLeave]
+ * Both fill the room they are given. Plain logging scrolls its form above a main button that
+ * stays at the bottom. The guided player has the clip in the top half. On a page that scrolls
+ * by itself, which has no height to fill, each is a plain column instead.
+ * The player's Back and its close button ask first when sets would be lost, and call [onLeave]
  * once the user really leaves. Its countdown waits while [covered], which is for a dialog of
  * the caller's lying over it. [onSessionActive] hears when a guided exercise starts and stops
  * running.
@@ -318,9 +319,10 @@ private fun LogStep(draft: LogDraft, plan: DrillPlan, withSets: Boolean, enabled
 }
 
 /**
- * One exercise logged without the timer: its name, the load and reps step with a stepper for
- * the sets as well, and the main button that saves and moves on. It is a column for a page
- * that scrolls.
+ * One exercise logged without the timer: its name and the load and reps step, with a stepper
+ * for the sets as well, scroll in the room above the main button that saves and moves on.
+ * The button stays at the bottom, where the main button of every other page is. On a page
+ * that scrolls by itself it is a plain column, the button last.
  */
 @Composable
 private fun PlainLog(
@@ -339,31 +341,38 @@ private fun PlainLog(
     val top = remember { BringIntoViewRequester() }
     // The next exercise starts at its name, wherever the page was scrolled to for the last one.
     LaunchedEffect(exercise.id) { top.bringIntoView() }
-    Column(verticalArrangement = Arrangement.spacedBy(Space.x16)) {
-        Column(Modifier.bringIntoViewRequester(top), verticalArrangement = Arrangement.spacedBy(Space.x4)) {
-            Row(horizontalArrangement = Arrangement.spacedBy(Space.x16)) {
-                Text(
-                    exercise.name,
-                    Modifier.weight(1f).alignByBaseline().semantics { heading() },
-                    style = MaterialTheme.typography.headlineMedium,
-                    color = colors.ink,
-                )
-                Text(place, Modifier.alignByBaseline(), style = MaterialTheme.typography.bodyMedium, color = colors.mute, maxLines = 1)
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        // A page that scrolls by itself has no bottom to keep the button at. There the button follows the form.
+        val tall = constraints.hasBoundedHeight
+        Column(if (tall) Modifier.fillMaxSize() else Modifier.fillMaxWidth()) {
+            Column(if (tall) Modifier.weight(1f).verticalScroll(rememberScrollState()) else Modifier, verticalArrangement = Arrangement.spacedBy(Space.x16)) {
+                Column(Modifier.bringIntoViewRequester(top), verticalArrangement = Arrangement.spacedBy(Space.x4)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(Space.x16)) {
+                        Text(
+                            exercise.name,
+                            Modifier.weight(1f).alignByBaseline().semantics { heading() },
+                            style = MaterialTheme.typography.headlineMedium,
+                            color = colors.ink,
+                        )
+                        Text(place, Modifier.alignByBaseline(), style = MaterialTheme.typography.bodyMedium, color = colors.mute, maxLines = 1)
+                    }
+                    Text(
+                        // "3 × 8–12 a side" reads better in a line of text than the catalogue's "/ side".
+                        listOfNotNull(exercise.prescription.replace(" / ", " a "), "logged today".takeIf { logged }).joinToString(", "),
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = colors.mute,
+                    )
+                }
+                if (note != null) Text(note, style = MaterialTheme.typography.bodyLarge, color = colors.mute)
+                log()
+                Row(horizontalArrangement = Arrangement.spacedBy(Space.x8)) {
+                    QuietButton("How to do it", onHow)
+                    QuietButton("All exercises", onList)
+                }
             }
-            Text(
-                // "3 × 8–12 a side" reads better in a line of text than the catalogue's "/ side".
-                listOfNotNull(exercise.prescription.replace(" / ", " a "), "logged today".takeIf { logged }).joinToString(", "),
-                style = MaterialTheme.typography.bodyLarge,
-                color = colors.mute,
-            )
+            // Below the form and outside its scrolling, where a thumb reaches it at any scroll position.
+            MainButton(saveText, onSave, Modifier.padding(vertical = Space.x16), enabled = canSave)
         }
-        if (note != null) Text(note, style = MaterialTheme.typography.bodyLarge, color = colors.mute)
-        log()
-        Row(horizontalArrangement = Arrangement.spacedBy(Space.x8)) {
-            QuietButton("How to do it", onHow)
-            QuietButton("All exercises", onList)
-        }
-        MainButton(saveText, onSave, enabled = canSave)
     }
 }
 

@@ -44,7 +44,7 @@ private const val CHALK = 0.55f
  * The attacking half from above, to scale and as wide as it is given, with the goal at the
  * top. The grass and the touchlines carry on below the halfway line for as far as there is
  * room. [run] is the one thing in orange. The pale dot beside it is the defender.
- * [lit] switches the floodlights on, and their glow shows in the dark scheme only.
+ * [lit] switches the floodlights on. They and their glow show in the dark scheme only.
  * [top] is how far down the goal line lies, for a pitch that runs on under a heading: the
  * grass and the glow of the lights fill the room above it.
  */
@@ -80,11 +80,12 @@ fun Pitch(run: PitchRun?, lit: Boolean, modifier: Modifier = Modifier, top: Dp =
             }
         }
         drawLines(field, colors.ink)
-        if (lit) {
+        // The lamps go with their glow. Without it, four dots at the screen's edge read as a fault.
+        if (lit && dark) {
             val apart = Space.x4.toPx()
             for (corner in corners) {
                 for (lamp in listOf(Offset(-apart, -apart), Offset(apart, -apart), Offset(-apart, apart), Offset(apart, apart))) {
-                    drawCircle(if (dark) colors.ink else colors.mute, apart * 0.75f, corner + lamp)
+                    drawCircle(colors.ink, apart * 0.75f, corner + lamp)
                 }
             }
         }

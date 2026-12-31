@@ -32,7 +32,7 @@ fun ExerciseReferenceDialog(
     val colors = LocalFootyColors.current
     AlertDialog(
         onDismissRequest = onDismiss,
-        confirmButton = { QuietButton("Close", onDismiss) },
+        confirmButton = { QuietButton("Close", onDismiss, Modifier.fillMaxWidth()) },
         title = { Text(exercise.name) },
         text = {
             Column(

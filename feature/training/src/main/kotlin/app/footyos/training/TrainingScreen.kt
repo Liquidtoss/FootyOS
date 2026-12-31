@@ -69,6 +69,7 @@ import app.footyos.ui.theme.QuietButton
 import app.footyos.ui.theme.Space
 import java.time.Instant
 import java.time.LocalDate
+import java.time.ZoneId
 import java.time.format.TextStyle
 import java.util.Locale
 
@@ -165,6 +166,7 @@ fun TrainingScreen(
     } else if (way == Way.Finished) {
         // The time stops with the last save. Only turning the phone, which starts the page over, moves it.
         val now = remember { Instant.now() }
+        val finishedAt = remember(now) { now.atZone(ZoneId.systemDefault()).toLocalDateTime() }
         val summary = remember(exercises, all, today, startedAt, now) {
             SessionFinish.summary(
                 planned = exercises.map { it.id },
@@ -180,7 +182,9 @@ fun TrainingScreen(
             session = plan,
             summary = summary,
             plannedSets = remember(exercises) { exercises.sumOf { it.drillPlan().sets } },
-            next = remember(today) { WeekPlan.nextSession(LocalDate.parse(today).dayOfWeek) },
+            // Counted from the moment of finishing, so a session still ahead today is named, and this one never.
+            next = remember(plan, finishedAt) { WeekPlan.nextSession(finishedAt, plan) },
+            today = finishedAt.dayOfWeek,
             calories = calories,
             protein = protein,
             // The page goes back to its list first, so that coming back to Train doesn't show this again.
@@ -203,7 +207,8 @@ fun TrainingScreen(
     } else {
         // Back returns to the list first. Only from there does it leave the page.
         BackHandler { leave() }
-        Column(Modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState()).padding(horizontal = Space.x16)) {
+        // The session takes the room under the back button: its form scrolls there, above its main button.
+        Column(Modifier.fillMaxSize().imePadding().padding(horizontal = Space.x16)) {
             IconChip(Icons.AutoMirrored.Filled.ArrowBack, "Back to the exercises", ::leave, Modifier.padding(vertical = Space.x8))
             TrainingSession(
                 exercises = exercises,
@@ -215,7 +220,6 @@ fun TrainingScreen(
                 startAt = startAt,
                 onFinished = { way = Way.Finished },
             )
-            Spacer(Modifier.height(Space.x16))
         }
     }
 
