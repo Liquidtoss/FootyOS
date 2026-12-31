@@ -165,7 +165,7 @@ private fun Page(
             messages = messages,
         )
         Destination.Progress -> ProgressScreen(container.settingsRepository, container.weightRepository, container.matchRepository, container.trainingRepository, messages)
-        Destination.Schedule -> ScheduleScreen(container.reminderScheduler, messages)
+        Destination.Schedule -> ScheduleScreen(container.reminderScheduler, container.settingsRepository, messages)
         // The match review has no screen of its own yet. Matches are logged on the ball session's screen.
         Destination.Match -> FootballScreen(container.matchRepository, messages)
     }
