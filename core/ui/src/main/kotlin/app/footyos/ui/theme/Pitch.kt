@@ -1,0 +1,240 @@
+package app.footyos.ui.theme
+
+import androidx.compose.foundation.Canvas
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.luminance
+import kotlin.math.acos
+import kotlin.math.cos
+import kotlin.math.sin
+
+/** The move a session teaches, drawn on the [Pitch] as a run. */
+enum class PitchRun { CutInside, BodyFeint, StopAndGo }
+
+// A full-size pitch in metres, seen from above with the goal at the top. Places on it are
+// given as metres from the left touchline and from the goal line.
+private const val WIDTH = 68f
+private const val HALF_LENGTH = 52.5f
+private const val MIDDLE = WIDTH / 2
+private const val BOX_WIDTH = 40.32f
+private const val BOX_DEPTH = 16.5f
+private const val GOAL_AREA_WIDTH = 18.32f
+private const val GOAL_AREA_DEPTH = 5.5f
+private const val PENALTY_SPOT = 11f
+private const val CIRCLE = 9.15f
+private const val GOAL_WIDTH = 7.32f
+private const val GOAL_DEPTH = 2f
+private const val CORNER = 1f
+
+private const val CHALK = 0.55f
+
+/**
+ * The attacking half from above, to scale and as wide as it is given, with the goal at the
+ * top. The grass and the touchlines carry on below the halfway line for as far as there is
+ * room. [run] is the one thing in orange. The pale dot beside it is the defender.
+ * [lit] switches the floodlights on, and their glow shows in the dark scheme only.
+ */
+@Composable
+fun Pitch(run: PitchRun?, lit: Boolean, modifier: Modifier = Modifier) {
+    val colors = LocalFootyColors.current
+    val orange = MaterialTheme.colorScheme.tertiary
+    val dark = colors.ground.luminance() < 0.5f
+    Canvas(modifier, contentDescription = describe(run)) {
+        val band = Space.x48.toPx()
+        var top = 0f
+        var bands = 0
+        while (top < size.height) {
+            drawRect(if (bands % 2 == 0) colors.pitch else colors.pitchBand, Offset(0f, top), Size(size.width, band))
+            top += band
+            bands++
+        }
+
+        val edge = Space.x8.toPx()
+        val field = Field(left = edge, top = Space.x16.toPx(), scale = (size.width - 2 * edge) / WIDTH)
+        val corners = listOf(field.at(0f, 0f), field.at(WIDTH, 0f))
+        if (lit && dark) {
+            for (corner in corners) {
+                drawRect(
+                    Brush.radialGradient(
+                        0f to colors.ink.copy(alpha = 0.5f),
+                        0.4f to colors.ink.copy(alpha = 0.14f),
+                        1f to Color.Transparent,
+                        center = corner,
+                        radius = size.width * 0.7f,
+                    ),
+                )
+            }
+        }
+        drawLines(field, colors.ink)
+        if (lit) {
+            val apart = Space.x4.toPx()
+            for (corner in corners) {
+                for (lamp in listOf(Offset(-apart, -apart), Offset(apart, -apart), Offset(-apart, apart), Offset(apart, apart))) {
+                    drawCircle(if (dark) colors.ink else colors.mute, apart * 0.75f, corner + lamp)
+                }
+            }
+        }
+        if (run != null) drawRun(run, field, orange, colors.ink)
+    }
+}
+
+private fun describe(run: PitchRun?): String {
+    val pitch = "The attacking half of the pitch from above"
+    return when (run) {
+        null -> "$pitch."
+        PitchRun.CutInside -> "$pitch. The run goes down the left wing, cuts inside at the box and ends in a shot."
+        PitchRun.BodyFeint -> "$pitch. The run goes at a defender, leans to the outside and passes on the inside."
+        PitchRun.StopAndGo -> "$pitch. The run goes down the left wing, stops beside a defender and sprints on."
+    }
+}
+
+/** Turns metres on the pitch into places on the canvas. */
+private class Field(val left: Float, val top: Float, val scale: Float) {
+    fun at(x: Float, y: Float) = Offset(left + x * scale, top + y * scale)
+
+    fun Path.start(x: Float, y: Float) = at(x, y).let { moveTo(it.x, it.y) }
+
+    fun Path.line(x: Float, y: Float) = at(x, y).let { lineTo(it.x, it.y) }
+
+    fun Path.bend(x1: Float, y1: Float, x2: Float, y2: Float, x3: Float, y3: Float) {
+        val first = at(x1, y1)
+        val second = at(x2, y2)
+        val end = at(x3, y3)
+        cubicTo(first.x, first.y, second.x, second.y, end.x, end.y)
+    }
+
+    /** Three sides of a box that stands on the goal line, [width] across and [depth] out. */
+    fun Path.onGoalLine(width: Float, depth: Float) {
+        start(MIDDLE - width / 2, 0f)
+        line(MIDDLE - width / 2, depth)
+        line(MIDDLE + width / 2, depth)
+        line(MIDDLE + width / 2, 0f)
+    }
+}
+
+private fun DrawScope.drawLines(field: Field, ink: Color) = with(field) {
+    val chalk = ink.copy(alpha = CHALK)
+    val thin = Stroke(width = Space.x4.toPx() / 2, join = StrokeJoin.Round)
+    val marked = Path().apply {
+        // Both touchlines leave the picture at the bottom: the other half lies beyond it.
+        moveTo(at(0f, 0f).x, size.height)
+        line(0f, 0f)
+        line(WIDTH, 0f)
+        lineTo(at(WIDTH, 0f).x, size.height)
+        onGoalLine(BOX_WIDTH, BOX_DEPTH)
+        onGoalLine(GOAL_AREA_WIDTH, GOAL_AREA_DEPTH)
+        start(0f, HALF_LENGTH)
+        line(WIDTH, HALF_LENGTH)
+    }
+    drawPath(marked, chalk, style = thin)
+
+    fun arc(x: Float, y: Float, radius: Float, start: Float, sweep: Float) =
+        drawArc(chalk, start, sweep, useCenter = false, topLeft = at(x - radius, y - radius), size = Size(2 * radius * scale, 2 * radius * scale), style = thin)
+
+    arc(MIDDLE, HALF_LENGTH, CIRCLE, 0f, 360f)
+    // Only the part of the circle around the penalty spot that lies outside the box is marked.
+    val reach = Math.toDegrees(acos((BOX_DEPTH - PENALTY_SPOT) / CIRCLE).toDouble()).toFloat()
+    arc(MIDDLE, PENALTY_SPOT, CIRCLE, 90f - reach, 2 * reach)
+    arc(0f, 0f, CORNER, 0f, 90f)
+    arc(WIDTH, 0f, CORNER, 90f, 90f)
+    drawCircle(chalk, thin.width, at(MIDDLE, PENALTY_SPOT))
+    drawCircle(chalk, thin.width, at(MIDDLE, HALF_LENGTH))
+
+    val goal = Path().apply {
+        start(MIDDLE - GOAL_WIDTH / 2, 0f)
+        line(MIDDLE - GOAL_WIDTH / 2, -GOAL_DEPTH)
+        line(MIDDLE + GOAL_WIDTH / 2, -GOAL_DEPTH)
+        line(MIDDLE + GOAL_WIDTH / 2, 0f)
+    }
+    drawPath(goal, ink, style = thin)
+}
+
+private fun DrawScope.drawRun(run: PitchRun, field: Field, orange: Color, ink: Color) = with(field) {
+    val thick = Stroke(width = Space.x4.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
+
+    fun defender(x: Float, y: Float) = drawCircle(ink, Space.x4.toPx(), at(x, y))
+
+    // An arrowhead at [tip] for a run that came from the direction of [before].
+    fun arrow(tip: Offset, before: Offset) {
+        val back = before - tip
+        val length = back.getDistance()
+        if (length == 0f) return
+        val barb = back / length * (2f * scale)
+        fun turned(degrees: Double): Offset {
+            val angle = Math.toRadians(degrees)
+            return Offset(
+                (barb.x * cos(angle) - barb.y * sin(angle)).toFloat(),
+                (barb.x * sin(angle) + barb.y * cos(angle)).toFloat(),
+            )
+        }
+        val left = tip + turned(35.0)
+        val right = tip + turned(-35.0)
+        val head = Path().apply {
+            moveTo(left.x, left.y)
+            lineTo(tip.x, tip.y)
+            lineTo(right.x, right.y)
+        }
+        drawPath(head, orange, style = thick)
+    }
+
+    when (run) {
+        PitchRun.CutInside -> {
+            val path = Path().apply {
+                start(10f, 50f)
+                bend(10f, 38f, 8.4f, 30f, 8.4f, 20.3f)
+                bend(9.1f, 15.5f, 13.1f, 14.7f, 19.1f, 16.3f)
+                bend(23.1f, 17.3f, 25.8f, 17.5f, 28.2f, 17.1f)
+            }
+            drawPath(path, orange, style = thick)
+            // The shot, in dots from where the run ends to the goal.
+            drawLine(
+                ink,
+                at(29f, 14.6f),
+                at(MIDDLE - 0.4f, 0.6f),
+                strokeWidth = Space.x4.toPx() * 0.75f,
+                cap = StrokeCap.Round,
+                pathEffect = PathEffect.dashPathEffect(floatArrayOf(Space.x4.toPx() / 2, Space.x8.toPx())),
+            )
+            defender(10.8f, 18.6f)
+        }
+        PitchRun.BodyFeint -> {
+            val path = Path().apply {
+                start(21f, 50f)
+                bend(21f, 45f, 21f, 41f, 21f, 38f)
+                bend(21f, 35.5f, 17.5f, 35.5f, 17.5f, 33f)
+                bend(17.5f, 30.5f, 24f, 31.5f, 24f, 27f)
+                bend(24f, 23f, 24.5f, 20f, 24.5f, 15f)
+            }
+            drawPath(path, orange, style = thick)
+            arrow(at(24.5f, 15f), at(24.5f, 20f))
+            defender(20.5f, 28.5f)
+        }
+        PitchRun.StopAndGo -> {
+            val before = Path().apply {
+                start(8f, 50f)
+                bend(8f, 46f, 8f, 42f, 8f, 38f)
+            }
+            val after = Path().apply {
+                start(8f, 34f)
+                bend(8f, 29f, 8f, 22f, 9.5f, 14f)
+            }
+            drawPath(before, orange, style = thick)
+            // Where the run stops, before it goes again.
+            drawCircle(orange, Space.x4.toPx(), at(8f, 38f))
+            drawPath(after, orange, style = thick)
+            arrow(at(9.5f, 14f), at(8f, 22f))
+            defender(11.5f, 37f)
+        }
+    }
+}
