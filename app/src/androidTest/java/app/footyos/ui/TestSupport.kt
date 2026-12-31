@@ -106,9 +106,24 @@ internal fun waitFor(what: String, timeout: Long = WAIT_MS, condition: () -> Boo
 
 internal fun ComposeTestRule.shows(matcher: SemanticsMatcher): Boolean = onAllNodes(matcher).fetchSemanticsNodes().isNotEmpty()
 
+/**
+ * [shows] for a wait that looks again. While another window lies over the app, such as a
+ * question Android asks, the app is paused and the test library finds no screen of it at all,
+ * which it reports by throwing. To a wait that only means "not there yet".
+ */
+internal fun ComposeTestRule.showsYet(matcher: SemanticsMatcher): Boolean = try {
+    shows(matcher)
+} catch (covered: IllegalStateException) {
+    if (covered.message?.startsWith(NO_SCREEN) != true) throw covered
+    false
+}
+
+/** How the test library's complaint starts when no screen of the app is in front. */
+private const val NO_SCREEN = "No compose hierarchies found in the app"
+
 /** Screens draw once their storage is read, which Compose's own idle check doesn't wait for. */
 internal fun ComposeTestRule.awaitNode(matcher: SemanticsMatcher, timeout: Long = WAIT_MS) =
-    waitUntil("a node that ${matcher.description}", timeout) { shows(matcher) }
+    waitUntil("a node that ${matcher.description}", timeout) { showsYet(matcher) }
 
 internal fun ComposeTestRule.awaitText(text: String, timeout: Long = WAIT_MS) = awaitNode(hasText(text), timeout)
 
@@ -203,13 +218,21 @@ internal object Screen {
         return checkNotNull(reading(words)) { "\"$words\" left the screen again" }
     }
 
-    /** Taps what reads [words], once it is there and can be tapped. */
-    fun tap(words: String, timeout: Long = WAIT_MS) {
-        waitFor("\"$words\" to take a tap", timeout) {
-            val node = reading(words)
-            node != null && node.isEnabled && node.performAction(AccessibilityNodeInfo.ACTION_CLICK)
-        }
+    /**
+     * What takes the tap for [node]: the node itself, or the nearest thing around it that can
+     * be tapped. Compose gives the words of a button a node of their own inside the button,
+     * and that inner node takes no tap.
+     */
+    private fun tappable(node: AccessibilityNodeInfo): AccessibilityNodeInfo? = generateSequence(node) { it.parent }.firstOrNull { it.isClickable }
+
+    /** Taps what reads [words] if it is there and can be tapped right now. True when the tap was taken. */
+    fun tapNow(words: String): Boolean {
+        val target = reading(words)?.let(::tappable) ?: return false
+        return target.isEnabled && target.performAction(AccessibilityNodeInfo.ACTION_CLICK)
     }
+
+    /** Taps what reads [words], once it is there and can be tapped. */
+    fun tap(words: String, timeout: Long = WAIT_MS) = waitFor("\"$words\" to take a tap", timeout) { tapNow(words) }
 
     /** A picture of the part of the screen inside [bounds]. */
     fun picture(bounds: Rect): Bitmap {

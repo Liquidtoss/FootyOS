@@ -6,7 +6,6 @@ import android.net.Uri
 import android.view.View
 import android.view.ViewGroup
 import android.view.WindowManager
-import android.view.accessibility.AccessibilityNodeInfo
 import androidx.lifecycle.Lifecycle
 import androidx.test.core.app.ActivityScenario
 import app.footyos.MainActivity
@@ -32,10 +31,12 @@ class LeaveTrainingTest {
 
         ActivityScenario.launch<MainActivity>(link("training")).use { app ->
             repeat(3) {
-                // The list of the session, or the player still open from the round before.
-                waitFor("the training page") { Screen.reading("Start guided") != null || Screen.reading("Close the exercise") != null }
-                if (Screen.reading("Close the exercise") == null) Screen.tap("Start guided")
-                Screen.await("Close the exercise")
+                // The player may still be open from the round before. Until it shows, the list of the
+                // session is there, and its button takes a tap once the logged sets are read.
+                waitFor("the exercise to open") {
+                    if (!exerciseOpen()) Screen.tapNow("Start guided")
+                    exerciseOpen()
+                }
                 awaitClipMoving()
 
                 // A link away from a running exercise asks first. Saying yes closes the player with its clip.
@@ -44,11 +45,10 @@ class LeaveTrainingTest {
                 Screen.await(ON_TODAY)
                 follow("training")
             }
+            // Today is still on show until the last link has opened the training page again, so that comes first.
+            waitFor("the training page") { exerciseOpen() || Screen.reading("Start guided") != null }
             follow("today")
-            waitFor("Today, with or without a question first") {
-                if (Screen.reading("Leave")?.performAction(AccessibilityNodeInfo.ACTION_CLICK) == true) return@waitFor false
-                Screen.reading(ON_TODAY) != null
-            }
+            waitFor("Today, with or without a question first") { !Screen.tapNow("Leave") && Screen.reading(ON_TODAY) != null }
 
             assertEquals(Lifecycle.State.RESUMED, app.state)
             app.onActivity {
@@ -57,6 +57,8 @@ class LeaveTrainingTest {
             }
         }
     }
+
+    private fun exerciseOpen() = Screen.reading("Close the exercise") != null
 
     /** Waits until the picture inside the clip changes, which only a playing video does. */
     private fun awaitClipMoving() {

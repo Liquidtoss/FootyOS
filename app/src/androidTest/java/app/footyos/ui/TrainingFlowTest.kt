@@ -100,7 +100,7 @@ class TrainingFlowTest {
         compose.onNode(described("More sets")).assertDoesNotExist()
         compose.onNodeWithText("35 lb").assertExists()
         compose.onNodeWithText("Last time: 35 lb, 4 sets of 8.").assertExists()
-        repeat(2) { compose.onNode(described("More load")).performClick() }
+        repeat(2) { compose.onNode(described("More load")).reach().performClick() }
         compose.onNodeWithText("37 lb").assertExists()
         compose.onNodeWithText("New best. Weight PB, +2 lb.").assertExists()
 

@@ -69,7 +69,8 @@ class RemindersTest {
         compose.onNode(saturday).performClick()
         val refusal = "Reminders need notifications. Allow them in the phone's Settings, under Apps, FootyOS, Notifications."
         compose.waitUntil("the refusal to come back", WAIT_MS) {
-            if (compose.shows(hasText(refusal))) return@waitUntil true
+            // Asking pauses the app, even when Android answers by itself, so its screen is gone for a moment.
+            if (compose.showsYet(hasText(refusal))) return@waitUntil true
             // Should this Android ask all the same, say no the way a person would.
             denyButton()?.performAction(AccessibilityNodeInfo.ACTION_CLICK)
             false
@@ -166,7 +167,7 @@ class RemindersTest {
         }
     }
 
-    /** The "Don't allow" button of Android's own question, when it is on the screen. */
+    /** The "Don't allow" button of Android's own question, when it is on the screen. After a first no it goes by its second name. */
     private fun denyButton(): AccessibilityNodeInfo? {
         val automation = instrumentation.uiAutomation
         val info = automation.serviceInfo
@@ -174,6 +175,13 @@ class RemindersTest {
             info.flags = info.flags or AccessibilityServiceInfo.FLAG_REPORT_VIEW_IDS
             automation.serviceInfo = info
         }
-        return Screen.find { it.viewIdResourceName == "com.android.permissioncontroller:id/permission_deny_button" }
+        return Screen.find { it.viewIdResourceName in DENY_BUTTONS }
+    }
+
+    private companion object {
+        val DENY_BUTTONS = setOf(
+            "com.android.permissioncontroller:id/permission_deny_button",
+            "com.android.permissioncontroller:id/permission_deny_and_dont_ask_again_button",
+        )
     }
 }

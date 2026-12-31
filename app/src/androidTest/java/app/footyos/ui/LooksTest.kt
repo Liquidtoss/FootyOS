@@ -123,13 +123,15 @@ class LooksTest {
         }
     }
 
+    // Every tap goes through tap(), which brings its button back into view first: check() leaves
+    // a page scrolled to its end, and a tap on a button that has left the screen hits nothing.
     private fun walk() {
         compose.awaitText(ON_TODAY)
         check("Today")
-        compose.onNode(described("Your week")).performClick()
+        compose.tap(described("Your week"))
         compose.awaitText("Add to calendar")
         check("Your week")
-        compose.onNode(described("Back")).performClick()
+        compose.tap(described("Back"))
         compose.awaitText(ON_TODAY)
 
         compose.openTab("Train")
@@ -160,7 +162,7 @@ class LooksTest {
         compose.tap("Start guided")
         compose.awaitText("Start set 1")
         check("Guided, getting set")
-        compose.onNode(described("All exercises")).performClick()
+        compose.tap(described("All exercises"))
         compose.awaitText("2. Goblet squat")
         check("Guided, all exercises")
         closeDialogs()
@@ -168,13 +170,13 @@ class LooksTest {
         check("Guided, in a set")
         compose.tapUntil("Set done") { compose.shows(hasText("Add 15 s")) }
         check("Guided, resting")
-        compose.onNode(described("Close the exercise")).performClick()
+        compose.tap(described("Close the exercise"))
         compose.awaitText("Leave this exercise?")
         check("Guided, leaving")
         compose.tap("Log 1 set")
         compose.awaitNode(described("More load"))
         check("Guided, load and reps")
-        compose.onNode(described("Close the exercise")).performClick()
+        compose.tap(described("Close the exercise"))
         compose.tap("Leave without saving")
         compose.awaitNode(button("Just log") and isEnabled())
 
@@ -195,14 +197,14 @@ class LooksTest {
         compose.tap("Type it in")
         compose.awaitText("Save meal")
         check("Typing in a meal")
-        compose.onNode(described("Back to Food")).performClick()
+        compose.tap(described("Back to Food"))
         compose.awaitText("Photograph a meal")
-        compose.onNode(described("Food goals and photo setup")).performClick()
+        compose.tap(described("Food goals and photo setup"))
         compose.awaitText("Save goals")
         compose.tap("Gemini setup")
         compose.awaitText("Close setup")
         check("Food goals and photo setup")
-        compose.onNode(described("Back to Food")).performClick()
+        compose.tap(described("Back to Food"))
         compose.awaitText("Photograph a meal")
 
         compose.openTab("Progress")
@@ -211,15 +213,15 @@ class LooksTest {
         compose.tap("Add a weigh-in")
         compose.awaitText("Save weigh-in")
         check("Adding a weigh-in")
-        compose.onNode(described("Back to Progress")).performClick()
+        compose.tap(described("Back to Progress"))
         compose.tap("Add a test")
         compose.awaitText("Save test")
         check("Adding a test")
-        compose.onNode(described("Back to Progress")).performClick()
+        compose.tap(described("Back to Progress"))
         compose.tap(hasText("3 goals, 2 assists") and hasClickAction())
         compose.awaitText("How did it go?")
         check("Match review")
-        compose.onNode(described("Back")).performClick()
+        compose.tap(described("Back"))
         compose.awaitText("Add a weigh-in")
     }
 
