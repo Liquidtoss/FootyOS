@@ -71,6 +71,7 @@ FootyOS accepts:
 - `footyos://open/today`: the Today tab
 - `footyos://open/nutrition`: the Food tab
 - `footyos://open/training`: Train, on the gym session that comes next
+- `footyos://open/training/upper` and `footyos://open/training/power`: Train, on that gym session
 - `footyos://open/soccer`: Train, on the ball session
 - `footyos://open/progress`: the Progress tab
 - `footyos://open/schedule`: Your week

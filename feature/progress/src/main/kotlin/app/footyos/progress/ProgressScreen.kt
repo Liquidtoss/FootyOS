@@ -22,6 +22,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -66,7 +67,9 @@ import kotlinx.coroutines.withContext
  * on a page of their own inside the tab, and the weekly calorie suggestion is applied here.
  *
  * [onMatch] opens the review of a match: of the one with the id it is given, or of today's
- * match when it is given none.
+ * match when it is given none. With [startOnWeighIn] the tab opens on the page where a weigh-in
+ * is entered. That holds for one opening: [onStartUsed] is called as soon as the page shows,
+ * for whoever asked to take the wish back.
  */
 @Composable
 fun ProgressScreen(
@@ -76,10 +79,19 @@ fun ProgressScreen(
     training: TrainingRepository,
     messages: Messages,
     onMatch: (Long?) -> Unit,
+    startOnWeighIn: Boolean = false,
+    onStartUsed: () -> Unit = {},
 ) {
     val viewModel = viewModel { ProgressViewModel(settings, weights, matches, training) }
     val state by viewModel.state.collectAsStateWithLifecycle()
-    var page by rememberSaveable { mutableStateOf(ProgressPage.Overview) }
+    var page by rememberSaveable { mutableStateOf(if (startOnWeighIn) ProgressPage.WeighIn else ProgressPage.Overview) }
+    // Also where the tab was kept on another page, and then the wish is spent.
+    LaunchedEffect(startOnWeighIn) {
+        if (startOnWeighIn) {
+            page = ProgressPage.WeighIn
+            onStartUsed()
+        }
+    }
     val scope = rememberCoroutineScope()
     var saving by remember { mutableStateOf(false) }
 
@@ -131,9 +143,6 @@ fun ProgressScreen(
 /** The Progress tab's own pages. It opens on the overview, and Back leads there from the other two. */
 private enum class ProgressPage { Overview, WeighIn, Test }
 
-/** How many of the newest matches the overview lists. */
-private const val MATCHES_SHOWN = 3
-
 @Composable
 private fun Overview(
     state: Load<ProgressState>,
@@ -152,7 +161,7 @@ private fun Overview(
                     Spacer(Modifier.height(Space.x32))
                     Tests(progress, onTest)
                     Spacer(Modifier.height(Space.x32))
-                    Matches(progress.matches.take(MATCHES_SHOWN), today, onMatch)
+                    Matches(ProgressText.newestMatches(progress.matches), today, onMatch)
                     Spacer(Modifier.height(Space.x16))
                 }
             }

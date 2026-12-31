@@ -1,5 +1,6 @@
 package app.footyos.ui.theme
 
+import java.util.Locale
 import kotlin.math.roundToInt
 
 /**
@@ -20,12 +21,39 @@ object ControlRules {
     const val RATING_MIN: Int = 1
     const val RATING_MAX: Int = 10
 
+    /** How long a held stepper button waits between one step and the next, once it has started to repeat. */
+    const val REPEAT_MS: Int = 100
+
+    /** The most characters a number typed into a stepper may have: room for "2000.5", and no more. */
+    const val TYPED_MOST: Int = 6
+
     private const val STAGGER_STEP_MS = 50
     private const val STAGGER_LAST_INDEX = 2
 
     /** [value] moved by [delta], stopping at [min] and [max]. [min] must not be above [max]. */
     fun step(value: Int, delta: Int, min: Int, max: Int): Int =
         (value.toLong() + delta).coerceIn(min.toLong(), max.toLong()).toInt()
+
+    /**
+     * The number [typed] into a stepper, when it is one from [min] to [max]. Anything else is
+     * null, so nothing outside the stepper's limits is ever taken. A number with a decimal part
+     * counts only where [decimal] allows one. A comma is read as the decimal point.
+     */
+    fun typed(typed: String, min: Double, max: Double, decimal: Boolean): Double? {
+        val text = typed.trim().replace(',', '.')
+        if (!(if (decimal) DECIMAL else WHOLE).matches(text)) return null
+        return text.toDoubleOrNull()?.takeIf { it in min..max }
+    }
+
+    /** [value] as it is typed: "53", and "44.5" where it has a decimal part and [decimal] allows one. */
+    fun typedText(value: Double, decimal: Boolean): String {
+        val tenths = Math.round(value * 10)
+        return if (decimal && tenths % 10 != 0L) String.format(Locale.US, "%.1f", tenths / 10.0) else Math.round(value).toString()
+    }
+
+    // Digits alone, or digits around one point. No sign, no exponent, and no word such as "NaN".
+    private val WHOLE = Regex("""\d{1,9}""")
+    private val DECIMAL = Regex("""\d{1,9}(\.\d{0,3})?|\.\d{1,3}""")
 
     /**
      * How long row [index] of a list waits before it arrives. Each of the first rows waits a

@@ -65,7 +65,7 @@ internal fun TypedMeal(
     var labelAt by rememberSaveable { mutableStateOf(0L) }
     val photoKey = photo ?: NO_PHOTO
     val amounts = listOf(kcal, protein, carbs, fat).map { it.toIntOrNull() }
-    val complete = name.isNotBlank() && amounts.all { it != null && it in 0..AMOUNT_MOST }
+    val complete = name.isNotBlank() && amounts.all { it != null && it in 0..MealText.AMOUNT_MOST }
 
     BackHandler(onBack = onBack)
     // The keyboard pushes the button up with it.
@@ -81,7 +81,7 @@ internal fun TypedMeal(
             )
             Spacer(Modifier.height(Space.x24))
             Column(verticalArrangement = Arrangement.spacedBy(Space.x16)) {
-                FoodField("Meal name", name, { name = it.take(NAME_MOST) }, enabled = !saving)
+                FoodField("Meal name", name, { name = it.take(MealText.NAME_MOST) }, enabled = !saving)
                 Row(horizontalArrangement = Arrangement.spacedBy(Space.x8)) {
                     FoodField("kcal", kcal, { kcal = digits(it) }, Modifier.weight(1f), enabled = !saving, number = true)
                     FoodField("Protein, g", protein, { protein = digits(it) }, Modifier.weight(1f), enabled = !saving, number = true)
@@ -95,7 +95,7 @@ internal fun TypedMeal(
             OfflineMealEditor(enabled = !saving) { totals, details, description ->
                 val rounded = totals.rounded()
                 kcal = rounded[0].toString(); protein = rounded[1].toString(); carbs = rounded[2].toString(); fat = rounded[3].toString()
-                name = description.take(NAME_MOST)
+                name = description.take(MealText.NAME_MOST)
                 labelTotals = JSONArray(totals.values).toString()
                 labelDetails = JSONObject().put("portions", JSONArray(details)).put("geminiShownBeforeOffline", estimateSeen).toString()
                 labelPhoto = photoKey
@@ -123,10 +123,7 @@ internal fun TypedMeal(
     }
 }
 
-private fun digits(typed: String): String = typed.filter(Char::isDigit).take(AMOUNT_DIGITS)
+private fun digits(typed: String): String = MealText.digits(typed)
 
 // What a meal without a photo is filed under where a photo's name is expected.
 private const val NO_PHOTO = "no-photo"
-private const val NAME_MOST = 200
-private const val AMOUNT_MOST = 10000
-private const val AMOUNT_DIGITS = 5

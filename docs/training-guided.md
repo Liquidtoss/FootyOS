@@ -40,12 +40,15 @@ Saving stores the entry and only then moves on. The next exercise starts its cou
 itself. If the save fails, the numbers stay and the button can be tapped again.
 
 Three small buttons lie over the clip: close the exercise, the coach's voice on or off, and the
-list of all exercises. A fourth switches the clip between normal and half speed. The voice
+list of all exercises. A fourth switches the clip between normal and half speed. While seconds
+are counted, a fifth pauses the timer and takes it up again. The voice
 reads the cues through the phone's text-to-speech and counts the last three seconds. Every cue
 is also on the screen, so nothing is lost on a phone without a voice.
 
-Nothing is paused by hand. The countdown, the clip and the voice wait while a dialog is open
-and while the app is out of sight, and go on afterwards.
+A timer paused by hand stops the countdown, the clip and the voice, and the screen says
+"Paused" where the cue stood. The pause ends with a tap on the same button, or with the main
+button, which starts the next set or rest running. The countdown, the clip and the voice also
+wait while a dialog is open and while the app is out of sight, and go on afterwards.
 
 ## Leaving early
 

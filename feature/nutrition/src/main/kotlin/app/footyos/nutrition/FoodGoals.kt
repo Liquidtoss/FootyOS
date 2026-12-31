@@ -123,10 +123,10 @@ private fun GoalsTop(onBack: () -> Unit) {
     )
 }
 
-/** A goal in grams, moved five at a time within what the settings accept. */
+/** A goal in grams, moved five at a time within what the settings accept. A tap on the number takes any whole gram. */
 @Composable
 private fun GoalStepper(label: String, grams: Int, onGrams: (Int) -> Unit) {
-    Stepper(label, grams, GOAL_STEP, GOAL_MOST, onGrams, step = GOAL_STEP, text = "$grams g")
+    Stepper(label, grams, GOAL_STEP, GOAL_MOST, onGrams, step = GOAL_STEP, text = "$grams g", unit = "g")
 }
 
 /** A day's total from before meals were logged one by one. It counts as eaten until it is cleared here. */

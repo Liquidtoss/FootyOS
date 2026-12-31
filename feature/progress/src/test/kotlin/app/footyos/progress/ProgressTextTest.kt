@@ -134,6 +134,16 @@ class ProgressTextTest {
         assertEquals("No goals or assists", ProgressText.matchDetail(0, 0))
     }
 
+    @Test fun theOverviewListsTheLastFiveMatches() {
+        // The newest first, as the storage hands them over.
+        val stored = listOf("06-09", "06-07", "06-06", "06-02", "05-31", "05-30", "05-26").map { "2026-$it" }
+        assertEquals(stored.take(5), ProgressText.newestMatches(stored))
+        assertEquals(5, ProgressText.MATCHES_SHOWN)
+        // Fewer than five are all listed, and none is listed as none.
+        assertEquals(stored.take(2), ProgressText.newestMatches(stored.take(2)))
+        assertEquals(emptyList<String>(), ProgressText.newestMatches(emptyList<String>()))
+    }
+
     @Test fun aMatchWithoutARatingShowsADash() {
         assertEquals("7", ProgressText.rating(7))
         assertEquals("–", ProgressText.rating(null))

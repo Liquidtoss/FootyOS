@@ -143,7 +143,7 @@ internal fun TrainingHistoryDialog(exercise: Exercise, entries: List<WorkoutEntr
                 }
                 Text(
                     "A reps best only counts against the same load. These are the sets you logged, not an estimate of your maximum.",
-                    style = MaterialTheme.typography.bodyMedium,
+                    style = MaterialTheme.typography.bodyLarge,
                 )
                 HorizontalDivider(color = colors.line)
                 Column(verticalArrangement = Arrangement.spacedBy(Space.x8)) {

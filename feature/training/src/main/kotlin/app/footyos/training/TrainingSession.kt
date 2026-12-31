@@ -27,6 +27,8 @@ import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.automirrored.filled.VolumeOff
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Pause
+import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -355,7 +357,7 @@ private fun PlainLog(
                 color = colors.mute,
             )
         }
-        if (note != null) Text(note, style = MaterialTheme.typography.bodyMedium, color = colors.mute)
+        if (note != null) Text(note, style = MaterialTheme.typography.bodyLarge, color = colors.mute)
         log()
         Row(horizontalArrangement = Arrangement.spacedBy(Space.x8)) {
             QuietButton("How to do it", onHow)
@@ -368,9 +370,12 @@ private fun PlainLog(
 /**
  * One exercise with its timer: the clip in the top half with its buttons lying over it, and
  * below it the sets, the number that matters now, one cue and one main button. The setup and
- * every rest count down and then start the set by themselves. Nothing here pauses by hand:
- * the countdown, the clip and the voice wait while [covered], while a dialog or anything else
- * has taken the window, and while the app is out of sight, and go on afterwards.
+ * every rest count down and then start the set by themselves. While seconds are counted, a
+ * chip on the clip pauses them by hand and takes them up again, and a paused timer says so
+ * where the cue stands. A pause lasts no longer than what it paused: the next set or rest
+ * starts running. The countdown, the clip and the voice also wait while [covered], while a
+ * dialog or anything else has taken the window, and while the app is out of sight, and go on
+ * afterwards.
  *
  * Once the sets are done, [log] takes the place of the number and the cue, and the main
  * button saves. Where the timer stands is the caller's to keep, as [drill], and to change
@@ -397,9 +402,14 @@ private fun GuidedPlayer(
     val logging = drill.phase == DrillPhase.Complete
     val face = faceOf(exercise, plan, drill, saveText)
 
+    // Seconds are being counted: a setup, a rest, or a set that is held for a time.
+    val counting = drill.phase == DrillPhase.Prepare || drill.phase == DrillPhase.Rest || (drill.phase == DrillPhase.Work && plan.seconds != null)
+    // Paused by hand. It is over with the countdown it paused.
+    var stopped by rememberSaveable(drill.phase, drill.round) { mutableStateOf(false) }
+    val held = stopped && counting
     val shown by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
     // A dialog is a window of its own, so the one under it loses the focus, whoever opened it.
-    val paused = covered || !shown.isAtLeast(Lifecycle.State.RESUMED) || !LocalWindowInfo.current.isWindowFocused
+    val paused = held || covered || !shown.isAtLeast(Lifecycle.State.RESUMED) || !LocalWindowInfo.current.isWindowFocused
 
     val context = LocalContext.current
     val prefs = remember { context.getSharedPreferences("training", 0) }
@@ -480,6 +490,15 @@ private fun GuidedPlayer(
                     )
                     IconChip(Icons.AutoMirrored.Filled.List, "All exercises", onList, plain = true)
                 }
+                if (counting) {
+                    IconChip(
+                        if (held) Icons.Filled.PlayArrow else Icons.Filled.Pause,
+                        if (held) "Resume the timer" else "Pause the timer",
+                        { stopped = !held },
+                        Modifier.align(Alignment.BottomStart).padding(Space.x8),
+                        plain = true,
+                    )
+                }
                 IconChip(
                     if (slow) "Demo at half speed" else "Demo at normal speed",
                     { slow = !slow },
@@ -520,13 +539,19 @@ private fun GuidedPlayer(
                     } else {
                         // Read out as one: "8 reps, set 1 of 4".
                         Row(Modifier.semantics(mergeDescendants = true) { }, horizontalArrangement = Arrangement.spacedBy(Space.x8)) {
-                            Text(face.number, Modifier.alignBy(LastBaseline), style = MaterialTheme.typography.displayLarge, color = colors.ink, maxLines = 1)
+                            // A number that stands still is gray, like anything that isn't going on.
+                            Text(face.number, Modifier.alignBy(LastBaseline), style = MaterialTheme.typography.displayLarge, color = if (held) colors.mute else colors.ink, maxLines = 1)
                             Text(face.label, Modifier.alignBy(LastBaseline), style = MaterialTheme.typography.titleLarge, color = colors.ink)
                         }
-                        Text(face.cue, style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Normal), color = colors.ink)
+                        Text(
+                            if (held) PAUSED else face.cue,
+                            Modifier.semantics { if (held) liveRegion = LiveRegionMode.Polite },
+                            style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Normal),
+                            color = colors.ink,
+                        )
                         // Never in the middle of a set, where only the cue should be read.
                         if (note != null && drill.phase != DrillPhase.Work && drill.phase != DrillPhase.Rest) {
-                            Text(note, style = MaterialTheme.typography.bodyMedium, color = colors.mute)
+                            Text(note, style = MaterialTheme.typography.bodyLarge, color = colors.mute)
                         }
                     }
                 }
@@ -538,6 +563,9 @@ private fun GuidedPlayer(
         }
     }
 }
+
+/** What stands in the cue's place while the timer is paused by hand. */
+internal const val PAUSED = "Paused. Resume when you're ready."
 
 /** How long a tap on the main button is ignored after what it stands for changed. */
 private const val MAIN_TAP_WAIT_MS = 300L

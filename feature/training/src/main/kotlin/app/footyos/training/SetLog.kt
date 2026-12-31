@@ -26,6 +26,7 @@ import app.footyos.ui.theme.LocalFootyColors
 import app.footyos.ui.theme.RatingSlider
 import app.footyos.ui.theme.Space
 import app.footyos.ui.theme.Stepper
+import app.footyos.ui.theme.TypedEntry
 
 /**
  * The numbers of one exercise while they are being set and before they are saved: the load in
@@ -67,7 +68,8 @@ internal fun rememberLogDraft(exercise: Exercise, previous: List<WorkoutRecord>)
 
 /**
  * The steppers of the load and reps step, and under them a slider for the effort, which may
- * be left empty. [withSets] adds a stepper for the sets, for logging without the timer that
+ * be left empty. A tap on a stepper's number opens it for typing, so a load is not counted up
+ * to a pound at a time. [withSets] adds a stepper for the sets, for logging without the timer that
  * would have counted them. While not [enabled] the numbers hold still.
  */
 @Composable
@@ -81,6 +83,10 @@ internal fun LogFields(draft: LogDraft, plan: DrillPlan, withSets: Boolean, enab
                 onStep = { direction -> if (enabled) draft.load = LogRules.stepLoad(draft.load, direction) },
                 canLess = draft.load > LogRules.LOAD.start,
                 canMore = draft.load < LogRules.LOAD.endInclusive,
+                // A first load is typed in, not stepped up to from nothing. Half pounds can be typed too.
+                typed = TypedEntry(draft.load, LogRules.LOAD.start, LogRules.LOAD.endInclusive, decimal = true, unit = "lb") {
+                    if (enabled) draft.load = LogRules.typedLoad(it)
+                },
             )
             if (withSets) {
                 Stepper("Sets", draft.sets, LogRules.SETS.first, LogRules.SETS.last, { if (enabled) draft.sets = it })
@@ -113,6 +119,9 @@ internal object LogRules {
 
     /** One pound up or down. A half pound that was stored stays a half pound. */
     fun stepLoad(load: Double, direction: Int): Double = (load + direction).coerceIn(LOAD)
+
+    /** A load that was typed in, kept to the tenth of a pound it is shown with. */
+    fun typedLoad(typed: Double): Double = (Math.round(typed.coerceIn(LOAD) * 10) / 10.0)
 
     /**
      * The line under the steppers: what [entry] would beat, or else what was done last time.

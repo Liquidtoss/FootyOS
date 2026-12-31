@@ -18,7 +18,7 @@ class WeekPlanTest {
 
     @Test fun mondayIsUpperBodyAtAnyTime() {
         assertEquals(
-            PlanDay(DayOfWeek.MONDAY, SessionKind.Upper, "Upper body", null, "Any time", "training"),
+            PlanDay(DayOfWeek.MONDAY, SessionKind.Upper, "Upper body", null, "Any time", "training/upper"),
             WeekPlan.on(DayOfWeek.MONDAY),
         )
     }
@@ -32,7 +32,7 @@ class WeekPlanTest {
 
     @Test fun wednesdayIsStrengthAndPowerAtAnyTime() {
         assertEquals(
-            PlanDay(DayOfWeek.WEDNESDAY, SessionKind.Power, "Strength and power", null, "Any time", "training"),
+            PlanDay(DayOfWeek.WEDNESDAY, SessionKind.Power, "Strength and power", null, "Any time", "training/power"),
             WeekPlan.on(DayOfWeek.WEDNESDAY),
         )
     }
@@ -62,6 +62,17 @@ class WeekPlanTest {
                 WeekPlan.on(day),
             )
         }
+    }
+
+    @Test fun daysThatShareAPageNameTheirSessionInTheLink() {
+        // Every link starts with its page, as the links of earlier versions did.
+        assertEquals(
+            listOf("training", "today", "training", "soccer", "today", "today", "today"),
+            WeekPlan.days.map { it.link.substringBefore('/') },
+        )
+        val gym = WeekPlan.days.filter { it.link.startsWith("training") }
+        assertEquals(gym.size, gym.map { it.link }.toSet().size)
+        gym.forEach { assertEquals(it.kind.name.lowercase(), it.link.substringAfter('/')) }
     }
 
     @Test fun onlyBallAndMatchDaysHaveAStart() {

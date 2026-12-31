@@ -169,7 +169,8 @@ fun NutritionScreen(
                 val meal = MealEntryEntity(
                     draft.id, (today?.date ?: LocalDate.now()).toString(), estimate.name.trim(), photo,
                     estimate.macros.calories, estimate.macros.protein, estimate.macros.carbs, estimate.macros.fat,
-                    source = "gemini (user confirmed)",
+                    // Numbers typed over the estimate are marked as the person's own.
+                    source = flow.estimate?.let { MealText.source(it, estimate) } ?: "gemini (user confirmed)",
                 )
                 save(meal, null, onSaved = draft::saved)
             },
@@ -370,7 +371,7 @@ private fun MealPhoto(file: String, meal: String) {
     if (photo == null) {
         Text(
             "Photos are kept for $KEPT_DAYS days, and this one is gone. The meal's numbers stay.",
-            style = MaterialTheme.typography.bodyMedium,
+            style = MaterialTheme.typography.bodyLarge,
             color = LocalFootyColors.current.mute,
         )
     } else {

@@ -70,8 +70,8 @@ import java.time.LocalDate
  * the top right corner and belongs to the frame of the app, because glass has to be in front.
  *
  * The main button leads where [sessionPage] says: through [onGym] to one of the two gym
- * sessions, and through [open] anywhere else. [open] also leads to Food, to the week and to
- * Progress, which is where a weigh-in is added.
+ * sessions, and through [open] anywhere else. [open] also leads to Food and to the week.
+ * [onWeighIn] leads straight to the page where a weigh-in is entered.
  */
 @Composable
 internal fun TodayScreen(
@@ -79,6 +79,7 @@ internal fun TodayScreen(
     weights: WeightRepository,
     nutrition: NutritionRepository,
     onGym: (SessionKind) -> Unit,
+    onWeighIn: () -> Unit,
     open: (Destination) -> Unit,
 ) {
     val viewModel = viewModel { TodayViewModel(settings, weights, nutrition) }
@@ -98,7 +99,7 @@ internal fun TodayScreen(
         val heading = subcompose(Part.Heading) { Heading(TodayText.date(date), hero.title, TodayText.line(date.dayOfWeek)) }
             .first().measure(Constraints.fixedWidth(width))
         val foot = subcompose(Part.Foot) {
-            Foot(hero.button, onButton, state, date.dayOfWeek, open)
+            Foot(hero.button, onButton, state, date.dayOfWeek, onWeighIn, open)
         }.first().measure(Constraints.fixedWidth(width))
         // Inside the scrolling, the least height is the height of the screen.
         val height = maxOf(constraints.minHeight, heading.height + PitchWindow.roundToPx() + foot.height)
@@ -144,11 +145,11 @@ private fun Heading(date: String, title: String, line: String) {
 
 /** The screen's one main button and the panel of numbers, standing on the bar of tabs. */
 @Composable
-private fun Foot(button: String, onButton: () -> Unit, state: Load<TodayState>, today: DayOfWeek, open: (Destination) -> Unit) {
+private fun Foot(button: String, onButton: () -> Unit, state: Load<TodayState>, today: DayOfWeek, onWeighIn: () -> Unit, open: (Destination) -> Unit) {
     Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(bottom = TabBarHeight)) {
         MainButton(button, onButton, Modifier.padding(horizontal = Space.x16))
         Spacer(Modifier.height(Space.x16))
-        Numbers(state, today, open, Modifier.padding(horizontal = Space.x8))
+        Numbers(state, today, onWeighIn, open, Modifier.padding(horizontal = Space.x8))
         Spacer(Modifier.height(Space.x8))
     }
 }
@@ -156,10 +157,11 @@ private fun Foot(button: String, onButton: () -> Unit, state: Load<TodayState>, 
 /**
  * The day in numbers on a solid panel: what is left to eat, the week with today marked, and the
  * newest weight with its trend. The first leads to Food, the second to the week, and "Weigh in"
- * to Progress. Until the numbers are read their places stay empty, so nothing jumps when they come.
+ * to the page where one is entered. Until the numbers are read their places stay empty, so
+ * nothing jumps when they come.
  */
 @Composable
-private fun Numbers(state: Load<TodayState>, today: DayOfWeek, open: (Destination) -> Unit, modifier: Modifier = Modifier) {
+private fun Numbers(state: Load<TodayState>, today: DayOfWeek, onWeighIn: () -> Unit, open: (Destination) -> Unit, modifier: Modifier = Modifier) {
     val colors = LocalFootyColors.current
     val ready = (state as? Load.Ready)?.value
     Column(
@@ -178,7 +180,7 @@ private fun Numbers(state: Load<TodayState>, today: DayOfWeek, open: (Destinatio
         } else {
             LeftToEat(ready?.food?.food) { open(Destination.Nutrition) }
             Week(today) { open(Destination.Schedule) }
-            Weight(ready?.let { TodayText.weight(it.weight, it.food.date) }) { open(Destination.Progress) }
+            Weight(ready?.let { TodayText.weight(it.weight, it.food.date) }, onWeighIn)
         }
     }
 }

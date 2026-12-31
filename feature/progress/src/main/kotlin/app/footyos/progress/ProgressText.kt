@@ -22,6 +22,12 @@ internal object ProgressText {
     /** What stands in place of a number that was never entered. */
     const val NONE = "–"
 
+    /** How many matches the overview lists. */
+    const val MATCHES_SHOWN = 5
+
+    /** The matches the overview lists, out of [matches] with the newest first: the last [MATCHES_SHOWN]. */
+    fun <T> newestMatches(matches: List<T>): List<T> = matches.take(MATCHES_SHOWN)
+
     /** "Planned to reach 67 kg around 22 September.", with the year when it isn't [today]'s. */
     fun planned(currentKg: Double, targetKg: Double, goalDate: LocalDate, today: LocalDate): String =
         if (currentKg <= targetKg) {

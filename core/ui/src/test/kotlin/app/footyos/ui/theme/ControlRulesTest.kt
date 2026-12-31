@@ -1,6 +1,7 @@
 package app.footyos.ui.theme
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -22,6 +23,52 @@ class ControlRulesTest {
     @Test fun aValueOutsideItsRangeIsBroughtBackIn() {
         assertEquals(20, ControlRules.step(35, 0, 0, 20))
         assertEquals(0, ControlRules.step(-4, 0, 0, 20))
+    }
+
+    @Test fun aTypedNumberCountsOnlyWithinTheLimits() {
+        assertEquals(53.0, ControlRules.typed("53", 0.0, 2000.0, decimal = true)!!, 0.0)
+        assertEquals(0.0, ControlRules.typed("0", 0.0, 2000.0, decimal = true)!!, 0.0)
+        assertEquals(2000.0, ControlRules.typed("2000", 0.0, 2000.0, decimal = true)!!, 0.0)
+        assertNull(ControlRules.typed("2001", 0.0, 2000.0, decimal = true))
+        assertNull(ControlRules.typed("2000.5", 0.0, 2000.0, decimal = true))
+        // A food goal is any whole gram from 5 to 1000, not only every fifth.
+        assertEquals(137.0, ControlRules.typed("137", 5.0, 1000.0, decimal = false)!!, 0.0)
+        assertNull(ControlRules.typed("4", 5.0, 1000.0, decimal = false))
+        assertNull(ControlRules.typed("1001", 5.0, 1000.0, decimal = false))
+    }
+
+    @Test fun aDecimalPartCountsOnlyWhereTheValueHasOne() {
+        assertEquals(44.5, ControlRules.typed("44.5", 0.0, 2000.0, decimal = true)!!, 0.0)
+        assertEquals(44.5, ControlRules.typed("44,5", 0.0, 2000.0, decimal = true)!!, 0.0)
+        assertEquals(44.0, ControlRules.typed("44.", 0.0, 2000.0, decimal = true)!!, 0.0)
+        assertEquals(0.5, ControlRules.typed(".5", 0.0, 2000.0, decimal = true)!!, 0.0)
+        assertNull(ControlRules.typed("44.5", 0.0, 2000.0, decimal = false))
+        assertNull(ControlRules.typed("8.0", 1.0, 1000.0, decimal = false))
+    }
+
+    @Test fun whatIsNotAPlainNumberIsNeverTaken() {
+        for (text in listOf("", " ", ".", "-5", "+5", "1e3", "NaN", "Infinity", "0x10", "5f", "5 lb", "4.4.5", "12345678901")) {
+            assertNull("\"$text\"", ControlRules.typed(text, 0.0, 1.0e12, decimal = true))
+            assertNull("\"$text\"", ControlRules.typed(text, 0.0, 1.0e12, decimal = false))
+        }
+        assertEquals(8.0, ControlRules.typed(" 8 ", 1.0, 1000.0, decimal = false)!!, 0.0)
+    }
+
+    @Test fun theFieldOpensOnTheNumberAsItWouldBeTyped() {
+        assertEquals("53", ControlRules.typedText(53.0, decimal = true))
+        assertEquals("44.5", ControlRules.typedText(44.5, decimal = true))
+        assertEquals("0", ControlRules.typedText(0.0, decimal = true))
+        assertEquals("2000", ControlRules.typedText(2000.0, decimal = true))
+        assertEquals("8", ControlRules.typedText(8.0, decimal = false))
+        // What it opens on is taken again as it stands.
+        for (value in listOf(0.0, 0.5, 44.5, 53.0, 2000.0)) {
+            assertEquals(value, ControlRules.typed(ControlRules.typedText(value, decimal = true), 0.0, 2000.0, decimal = true)!!, 0.0)
+        }
+        assertTrue(ControlRules.typedText(2000.5, decimal = true).length <= ControlRules.TYPED_MOST)
+    }
+
+    @Test fun aHeldButtonRepeatsFasterThanAFingerTaps() {
+        assertTrue(ControlRules.REPEAT_MS in 50..150)
     }
 
     @Test fun laterRowsWaitLongerUpToTheThird() {

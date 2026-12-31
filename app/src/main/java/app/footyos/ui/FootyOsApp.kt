@@ -24,6 +24,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
@@ -59,12 +60,17 @@ import java.time.LocalDate
 fun FootyOsApp(link: Uri?, onLinkOpened: () -> Unit) {
     val container = (LocalContext.current.applicationContext as FootyOsApplication).container
     val colors = LocalFootyColors.current
-    val today = LocalDate.now().dayOfWeek
     var nav by rememberSaveable(stateSaver = NavSaver) {
-        mutableStateOf(destinationFromUri(link)?.let(NavState()::open) ?: NavState())
+        mutableStateOf(linkTarget(link)?.let { NavState().open(it.page) } ?: NavState())
     }
-    // Which of the two gym sessions the Training page shows.
-    var gym by rememberSaveable { mutableStateOf(firstSession(today, GymKinds).kind) }
+    // Which of the two gym sessions the Training page shows, and the day that was settled on. The
+    // date is read whenever something happens, never kept: the app can stay open over midnight.
+    var gym by rememberSaveable(stateSaver = GymSaver) {
+        val today = LocalDate.now()
+        mutableStateOf(linkTarget(link)?.gym?.let { GymChoice(it, today) } ?: GymChoice.due(today))
+    }
+    // True from a tap on Today's "Weigh in" until Progress has opened on its entry page for it.
+    var weighIn by remember { mutableStateOf(false) }
     // True while the page on show has taken the whole screen, as a guided exercise does while it runs and a meal photo does.
     var fullScreen by remember { mutableStateOf(false) }
     // True while the match review or the meal photo on show holds something that isn't saved.
@@ -79,8 +85,9 @@ fun FootyOsApp(link: Uri?, onLinkOpened: () -> Unit) {
         if (next.resets != nav.resets) {
             // The tab starts over, so what its screens kept is dropped.
             Destination.entries.filter { NavState(it).tab == next.tab }.forEach { pages.removeState(it.name) }
-            if (next.tab == Tab.Train) gym = firstSession(today, GymKinds).kind
         }
+        // Coming to Train from elsewhere on a later day, or starting it over, shows the session due today.
+        gym = gym.after(nav, next, LocalDate.now())
         if (next.showing != nav.showing) {
             fullScreen = false
             unsaved = false
@@ -107,7 +114,16 @@ fun FootyOsApp(link: Uri?, onLinkOpened: () -> Unit) {
 
     LaunchedEffect(link) {
         if (link == null) return@LaunchedEffect
-        destinationFromUri(link)?.let { move(nav.open(it)) }
+        linkTarget(link)?.let { target ->
+            // A gym session that is under way keeps the screen: a link never swaps it for the other one.
+            val underWay = fullScreen && nav.showing == Destination.Training
+            if (target.page == Destination.Training && !underWay) {
+                val today = LocalDate.now()
+                // A reminder names its session. A link that names none gets the one due today.
+                gym = target.gym?.let { GymChoice(it, today) } ?: gym.entering(today)
+            }
+            move(nav.open(target.page))
+        }
         // So the same link works again, and Back isn't undone.
         onLinkOpened()
     }
@@ -131,11 +147,19 @@ fun FootyOsApp(link: Uri?, onLinkOpened: () -> Unit) {
                     }
                     key(nav.resets) {
                         pages.SaveableStateProvider(nav.showing.name) {
-                            Page(nav.showing, container, messages, gym, fullScreen, matchId,
+                            Page(nav.showing, container, messages, gym.kind, fullScreen, matchId, weighIn,
                                 // Asked for by its name alone, the review is for today's match.
                                 open = { if (it == Destination.Match) openMatch(null) else move(nav.open(it)) },
                                 onMatch = ::openMatch,
-                                onGym = { gym = it; move(nav.open(Destination.Training)) },
+                                // Picked by hand, on the switch or with Today's button, it stays for the day.
+                                onGym = { gym = GymChoice(it, LocalDate.now()); move(nav.open(Destination.Training)) },
+                                onWeighIn = {
+                                    // Progress opens on its entry page this once, not where it was left.
+                                    weighIn = true
+                                    pages.removeState(Destination.Progress.name)
+                                    move(nav.open(Destination.Progress))
+                                },
+                                onWeighInOpened = { weighIn = false },
                                 onFullScreen = { fullScreen = it },
                                 onUnsaved = { unsaved = it },
                                 // Nothing is left to lose by then, so these two go without asking.
@@ -152,7 +176,7 @@ fun FootyOsApp(link: Uri?, onLinkOpened: () -> Unit) {
                 }
                 SnackbarHost(messages.host, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = barSpace))
                 if (barShown) {
-                    TabBar(Tabs, nav.tab.ordinal, { move(nav.select(Tab.entries[it], trainPageOn(today))) }, Modifier.align(Alignment.BottomCenter))
+                    TabBar(Tabs, nav.tab.ordinal, { move(nav.select(Tab.entries[it], trainPageOn(LocalDate.now().dayOfWeek))) }, Modifier.align(Alignment.BottomCenter))
                 }
             },
         )
@@ -181,16 +205,19 @@ private fun Page(
     gym: SessionKind,
     fullScreen: Boolean,
     matchId: Long?,
+    weighIn: Boolean,
     open: (Destination) -> Unit,
     onMatch: (Long?) -> Unit,
     onGym: (SessionKind) -> Unit,
+    onWeighIn: () -> Unit,
+    onWeighInOpened: () -> Unit,
     onFullScreen: (Boolean) -> Unit,
     onUnsaved: (Boolean) -> Unit,
     onMatchSaved: () -> Unit,
     onSessionDone: (Destination) -> Unit,
 ) {
     when (showing) {
-        Destination.Today -> TodayScreen(container.settingsRepository, container.weightRepository, container.nutrition.repository, onGym, open)
+        Destination.Today -> TodayScreen(container.settingsRepository, container.weightRepository, container.nutrition.repository, onGym, onWeighIn, open)
         Destination.Nutrition -> NutritionScreen(container.nutrition, messages, onFullScreen = onFullScreen, onUnsaved = onUnsaved)
         Destination.Training, Destination.Soccer -> TrainPage(
             page = showing,
@@ -204,7 +231,11 @@ private fun Page(
             onMatch = { onMatch(null) },
             onDone = onSessionDone,
         )
-        Destination.Progress -> ProgressScreen(container.settingsRepository, container.weightRepository, container.matchRepository, container.trainingRepository, messages, onMatch)
+        Destination.Progress -> ProgressScreen(
+            container.settingsRepository, container.weightRepository, container.matchRepository, container.trainingRepository, messages, onMatch,
+            startOnWeighIn = weighIn,
+            onStartUsed = onWeighInOpened,
+        )
         Destination.Schedule -> ScheduleScreen(container.reminderScheduler, container.settingsRepository, messages)
         Destination.Match -> MatchScreen(container.matchRepository, messages, onChanged = onUnsaved, onSaved = onMatchSaved, matchId = matchId)
     }
@@ -227,12 +258,15 @@ private val NavSaver = listSaver<NavState, Any?>(
     },
 )
 
-private fun destinationFromUri(uri: Uri?): Destination? = when (uri?.pathSegments?.firstOrNull()?.lowercase()) {
-    "today" -> Destination.Today
-    "nutrition" -> Destination.Nutrition
-    "training" -> Destination.Training
-    "soccer" -> Destination.Soccer
-    "progress" -> Destination.Progress
-    "schedule" -> Destination.Schedule
-    else -> null
-}
+// Kept as a name and a day number, and read back as leniently: what can't be read gives today's session.
+private val GymSaver = Saver<GymChoice, Any>(
+    save = { arrayListOf<Any>(it.kind.name, it.day.toEpochDay()) },
+    restore = { saved ->
+        val kept = saved as? List<*>
+        val kind = GymKinds.firstOrNull { it.name == kept?.getOrNull(0) }
+        val day = (kept?.getOrNull(1) as? Long)?.let(LocalDate::ofEpochDay)
+        if (kind == null || day == null) GymChoice.due(LocalDate.now()) else GymChoice(kind, day)
+    },
+)
+
+private fun linkTarget(uri: Uri?): LinkTarget? = uri?.pathSegments?.let(::linkTarget)

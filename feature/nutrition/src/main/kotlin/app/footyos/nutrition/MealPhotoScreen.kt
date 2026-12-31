@@ -69,7 +69,8 @@ import kotlinx.coroutines.withContext
  * A meal from a photo, over the whole screen: the photo across the top and a panel below it
  * that follows [flow]. First the panel offers to estimate the meal, and that button is the
  * only thing here that sends the photo anywhere. Then it waits, and then it shows the
- * estimate, which is saved by [onSave] and by nothing else.
+ * estimate, which is saved by [onSave] and by nothing else. [onSave] gets the estimate as it
+ * came, or with the name and the numbers that were typed over it under "Edit numbers".
  *
  * [flow] is the draft's flow as it shows with or without a key. [day] is today's eating, for
  * the line that says what the meal leaves, and null until that is read. [onBack] gives the
@@ -91,11 +92,14 @@ internal fun MealPhotoScreen(
     val estimate = flow.estimate.takeIf { flow.stage == MealFlow.Stage.Result }
     // True while the foods of a result are being corrected.
     var fixing by rememberSaveable(photo) { mutableStateOf(false) }
+    // True while the name and the numbers of a result are typed over. That sends nothing.
+    var editing by rememberSaveable(photo) { mutableStateOf(false) }
     var asking by rememberSaveable(photo) { mutableStateOf(false) }
 
     fun back() {
         when {
             fixing && estimate != null -> fixing = false
+            editing && estimate != null -> editing = false
             // An estimate that isn't saved is the one thing here that a slip would lose.
             estimate != null -> asking = true
             else -> onBack()
@@ -111,7 +115,7 @@ internal fun MealPhotoScreen(
             Box(Modifier.weight(1f).fillMaxWidth()) {
                 MealPicture(photo)
                 // The page lies behind the app's glass, so the chip takes the plain tint and lets the photo through.
-                IconChip(Icons.AutoMirrored.Filled.ArrowBack, if (fixing) "Back to the estimate" else "Back to Food", ::back, Modifier.padding(Space.x8), plain = true)
+                IconChip(Icons.AutoMirrored.Filled.ArrowBack, if (estimate != null && (fixing || editing)) "Back to the estimate" else "Back to Food", ::back, Modifier.padding(Space.x8), plain = true)
             }
             Column(
                 Modifier
@@ -131,7 +135,13 @@ internal fun MealPhotoScreen(
                             draft.estimateAgain(foods, cooking)
                         },
                     )
-                    estimate != null -> EstimatePanel(estimate, day, draft.notice, saving, onFix = { fixing = true }, onSave = { onSave(estimate) })
+                    estimate != null && editing -> EditNumbersPanel(estimate, saving, onCancel = { editing = false }, onSave = onSave)
+                    estimate != null -> EstimatePanel(
+                        estimate, day, draft.notice, saving,
+                        onFix = { fixing = true },
+                        onEdit = { editing = true },
+                        onSave = { onSave(estimate) },
+                    )
                     flow.stage == MealFlow.Stage.Loading -> WaitingPanel()
                     flow.stage == MealFlow.Stage.Failed -> FailedPanel(flow.error, onType, onSetup, onRetry = draft::retry)
                     else -> ReadyPanel(draft.details, { draft.details = it.take(DETAILS_MOST) }, onType, onEstimate = draft::estimate)
@@ -182,7 +192,15 @@ private fun ColumnScope.WaitingPanel() {
  * macros, and the foods found. What the meal leaves of the day stands by the buttons.
  */
 @Composable
-private fun ColumnScope.EstimatePanel(estimate: MealEstimate, day: DayFood?, notice: String?, saving: Boolean, onFix: () -> Unit, onSave: () -> Unit) {
+private fun ColumnScope.EstimatePanel(
+    estimate: MealEstimate,
+    day: DayFood?,
+    notice: String?,
+    saving: Boolean,
+    onFix: () -> Unit,
+    onEdit: () -> Unit,
+    onSave: () -> Unit,
+) {
     val colors = LocalFootyColors.current
     Scrolling {
         // Read out as one sentence: "Chicken rice bowl, 690 kcal. Photo estimate, likely 590 to 800 kcal."
@@ -218,7 +236,37 @@ private fun ColumnScope.EstimatePanel(estimate: MealEstimate, day: DayFood?, not
         notice?.let { Text(it, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, style = MaterialTheme.typography.bodyLarge, color = colors.ink) }
         day?.let { Text(MealFlow.leaves(it, estimate.macros), style = MaterialTheme.typography.titleMedium, color = colors.ink) }
     }
-    Actions(if (saving) "Saving" else "Save meal", onSave, "Fix foods" to onFix, enabled = !saving)
+    // Two ways to put an estimate right: in words, which asks again, or by typing over its numbers, which asks nobody.
+    Actions(if (saving) "Saving" else "Save meal", onSave, "Fix foods" to onFix, "Edit numbers" to onEdit, enabled = !saving)
+}
+
+/**
+ * The name and the four numbers of [estimate], to be typed over. Nothing here is sent
+ * anywhere: [onSave] gets the estimate with what the fields hold, and the main button is live
+ * while that can be saved.
+ */
+@Composable
+private fun ColumnScope.EditNumbersPanel(estimate: MealEstimate, saving: Boolean, onCancel: () -> Unit, onSave: (MealEstimate) -> Unit) {
+    var name by rememberSaveable(estimate) { mutableStateOf(estimate.name.take(MealText.NAME_MOST)) }
+    var kcal by rememberSaveable(estimate) { mutableStateOf(estimate.macros.calories.toString()) }
+    var protein by rememberSaveable(estimate) { mutableStateOf(estimate.macros.protein.toString()) }
+    var carbs by rememberSaveable(estimate) { mutableStateOf(estimate.macros.carbs.toString()) }
+    var fat by rememberSaveable(estimate) { mutableStateOf(estimate.macros.fat.toString()) }
+    val edited = MealText.edited(estimate, name, kcal, protein, carbs, fat)
+    Scrolling {
+        Title("Edit numbers")
+        Words("Type over what the photo got wrong. Nothing is sent anywhere, and the meal is saved with the numbers you enter.")
+        FoodField("Meal name", name, { name = it.take(MealText.NAME_MOST) }, enabled = !saving)
+        Row(horizontalArrangement = Arrangement.spacedBy(Space.x8)) {
+            FoodField("kcal", kcal, { kcal = MealText.digits(it) }, Modifier.weight(1f), enabled = !saving, number = true)
+            FoodField("Protein, g", protein, { protein = MealText.digits(it) }, Modifier.weight(1f), enabled = !saving, number = true)
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(Space.x8)) {
+            FoodField("Carbs, g", carbs, { carbs = MealText.digits(it) }, Modifier.weight(1f), enabled = !saving, number = true)
+            FoodField("Fat, g", fat, { fat = MealText.digits(it) }, Modifier.weight(1f), enabled = !saving, number = true)
+        }
+    }
+    Actions(if (saving) "Saving" else "Save meal", { edited?.let(onSave) }, "Cancel" to onCancel, enabled = edited != null && !saving)
 }
 
 @Composable

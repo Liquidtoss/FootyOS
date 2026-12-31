@@ -5,7 +5,10 @@ import java.time.LocalTime
 
 enum class SessionKind { Upper, Power, Ball, Match, Rest }
 
-/** One day of the fixed week. `start` is null when the session has no set hour, and `link` is the page it opens. */
+/**
+ * One day of the fixed week. `start` is null when the session has no set hour, and `link` is the
+ * page it opens. The two gym days share a page, so their links also name the session.
+ */
 data class PlanDay(
     val day: DayOfWeek,
     val kind: SessionKind,
@@ -22,9 +25,9 @@ object WeekPlan {
 
     /** Monday first. */
     val days: List<PlanDay> = listOf(
-        PlanDay(DayOfWeek.MONDAY, SessionKind.Upper, "Upper body", null, "Any time", "training"),
+        PlanDay(DayOfWeek.MONDAY, SessionKind.Upper, "Upper body", null, "Any time", "training/upper"),
         PlanDay(DayOfWeek.TUESDAY, SessionKind.Match, "11v11 match", evening, "8–10 pm", "today"),
-        PlanDay(DayOfWeek.WEDNESDAY, SessionKind.Power, "Strength and power", null, "Any time", "training"),
+        PlanDay(DayOfWeek.WEDNESDAY, SessionKind.Power, "Strength and power", null, "Any time", "training/power"),
         PlanDay(DayOfWeek.THURSDAY, SessionKind.Ball, "Winger session", evening, "8 pm", "soccer"),
         PlanDay(DayOfWeek.FRIDAY, SessionKind.Rest, "Walk and mobility", null, "30–60 min, any time", "today"),
         PlanDay(DayOfWeek.SATURDAY, SessionKind.Match, "11v11 match", morning, "7–9 am", "today"),

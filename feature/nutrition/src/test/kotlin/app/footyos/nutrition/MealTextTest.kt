@@ -27,6 +27,40 @@ class MealTextTest {
         assertEquals("Photo estimate, likely 980 to 1,510", MealText.range(feast))
     }
 
+    @Test fun numbersTypedOverAnEstimateAreSavedAsTheyWereEntered() {
+        val edited = MealText.edited(bowl, " Chicken and rice ", "640", "52", "70", "0")
+        assertEquals(bowl.copy(name = "Chicken and rice", macros = Macros(640, 52, 70, 0)), edited)
+        // The foods and the range are the photo's, and stay.
+        assertEquals(foods, edited!!.foods)
+        // Opened and left as it was, the estimate is the meal.
+        assertEquals(bowl, MealText.edited(bowl, "Chicken rice bowl", "690", "58", "78", "15"))
+        assertEquals(bowl.copy(macros = Macros(10000, 58, 78, 15)), MealText.edited(bowl, "Chicken rice bowl", "10000", "58", "78", "15"))
+    }
+
+    @Test fun whatCannotBeSavedIsNoMeal() {
+        assertEquals(null, MealText.edited(bowl, " ", "690", "58", "78", "15"))
+        assertEquals(null, MealText.edited(bowl, "Bowl", "", "58", "78", "15"))
+        assertEquals(null, MealText.edited(bowl, "Bowl", "690", "58", "78", ""))
+        assertEquals(null, MealText.edited(bowl, "Bowl", "10001", "58", "78", "15"))
+        assertEquals(null, MealText.edited(bowl, "Bowl", "690", "-1", "78", "15"))
+        assertEquals(null, MealText.edited(bowl, "Bowl", "690", "58", "7.5", "15"))
+    }
+
+    @Test fun onlyDigitsAreKeptOfATypedNumber() {
+        assertEquals("690", MealText.digits("690"))
+        assertEquals("690", MealText.digits("6 9,0 kcal"))
+        assertEquals("12345", MealText.digits("1234567"))
+        assertEquals("", MealText.digits("-"))
+    }
+
+    @Test fun aMealIsMarkedByWhetherItsNumbersWereTypedOver() {
+        assertEquals("gemini (user confirmed)", MealText.source(bowl, bowl))
+        assertEquals("gemini (user edited)", MealText.source(bowl, bowl.copy(macros = Macros(640, 58, 78, 15))))
+        assertEquals("gemini (user edited)", MealText.source(bowl, bowl.copy(name = "Chicken and rice")))
+        // A name that only lost the spaces around it wasn't edited.
+        assertEquals("gemini (user confirmed)", MealText.source(bowl.copy(name = " Chicken rice bowl "), bowl))
+    }
+
     @Test fun theAnswerBecomesWholeNumbersWithItsFoods() {
         val answer = GeminiMealResult("Chicken rice bowl", Nutrients(689.6, 58.4, 77.5, 15.2), 589.5, 800.4, "Cooked in a teaspoon of oil.", "unused")
         assertEquals(bowl.copy(macros = Macros(690, 58, 78, 15)), answer.toEstimate(foods))

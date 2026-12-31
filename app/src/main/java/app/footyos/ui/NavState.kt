@@ -5,6 +5,7 @@ import app.footyos.domain.SessionKind
 import app.footyos.domain.TrainRules
 import app.footyos.domain.WeekPlan
 import java.time.DayOfWeek
+import java.time.LocalDate
 
 /** Every screen the app can show. The names are also what a saved state and a link refer to. */
 enum class Destination { Today, Nutrition, Training, Soccer, Progress, Schedule, Match }
@@ -68,6 +69,56 @@ internal val GymKinds = setOf(SessionKind.Power, SessionKind.Upper)
 /** The first day from [day] on, [day] included, that holds one of [kinds]. */
 internal fun firstSession(day: DayOfWeek, kinds: Collection<SessionKind>): PlanDay =
     (0L..6L).map { WeekPlan.on(day.plus(it)) }.first { it.kind in kinds }
+
+/**
+ * Which of the two gym sessions the Training page shows, and the [day] that was settled on. It
+ * holds for that day only: whoever comes to Train from somewhere else on a later day gets the
+ * session that is due then, and a session picked on the switch stays for the rest of its day.
+ */
+internal data class GymChoice(val kind: SessionKind, val day: LocalDate) {
+    /** The choice for someone who comes to Train on [today]: this one on its own day, else the session due on [today]. */
+    fun entering(today: LocalDate): GymChoice = if (day == today) this else due(today)
+
+    /**
+     * The choice once the app has gone from [from] to [to] on [today]. Coming to Train from
+     * another tab is an entering. A tap on Train while it is selected starts the tab over, and
+     * with it the choice. Moving about inside Train, or anywhere else, changes nothing.
+     */
+    fun after(from: NavState, to: NavState, today: LocalDate): GymChoice = when {
+        to.tab != Tab.Train -> this
+        to.resets != from.resets -> due(today)
+        from.tab != Tab.Train -> entering(today)
+        else -> this
+    }
+
+    companion object {
+        /** The gym session of [today], or the next one when [today] has none. */
+        fun due(today: LocalDate): GymChoice = GymChoice(firstSession(today.dayOfWeek, GymKinds).kind, today)
+    }
+}
+
+/** Where a link leads: its [page], and the [gym] session it names when it names one. */
+internal data class LinkTarget(val page: Destination, val gym: SessionKind? = null)
+
+/**
+ * Reads the path of a link, part by part: footyos://open/training/power comes as "training"
+ * and "power". The first part names the page, whatever its case. A second part is only read
+ * after "training", where it names one of the two gym sessions. Null when no page is named.
+ */
+internal fun linkTarget(path: List<String>): LinkTarget? {
+    val page = when (path.firstOrNull()?.lowercase()) {
+        "today" -> Destination.Today
+        "nutrition" -> Destination.Nutrition
+        "training" -> Destination.Training
+        "soccer" -> Destination.Soccer
+        "progress" -> Destination.Progress
+        "schedule" -> Destination.Schedule
+        else -> return null
+    }
+    val named = path.getOrNull(1)?.lowercase()
+    val gym = GymKinds.firstOrNull { it.name.lowercase() == named }.takeIf { page == Destination.Training }
+    return LinkTarget(page, gym)
+}
 
 /**
  * The page Today's main button opens for [target], the session it is about, on a day whose own

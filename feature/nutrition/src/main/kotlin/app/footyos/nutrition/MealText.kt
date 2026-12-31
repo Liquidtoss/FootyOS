@@ -14,6 +14,32 @@ internal object MealText {
     fun range(estimate: MealEstimate): String =
         "Photo estimate, likely ${FoodText.grouped(estimate.low)} to ${FoodText.grouped(estimate.high)}"
 
+    /**
+     * [estimate] with the name and the four numbers that were typed over it, or null while
+     * they can't be saved: a name left empty, or a number that is missing or above
+     * [AMOUNT_MOST]. Nothing is worked out again: what was typed is what the meal holds.
+     */
+    fun edited(estimate: MealEstimate, name: String, kcal: String, protein: String, carbs: String, fat: String): MealEstimate? {
+        val amounts = listOf(kcal, protein, carbs, fat).map { it.trim().toIntOrNull()?.takeIf { amount -> amount in 0..AMOUNT_MOST } ?: return null }
+        if (name.isBlank()) return null
+        return estimate.copy(name = name.trim(), macros = Macros(amounts[0], amounts[1], amounts[2], amounts[3]))
+    }
+
+    /** The digits of what was [typed] into a number of a meal, and no more of them than a number may have. */
+    fun digits(typed: String): String = typed.filter(Char::isDigit).take(AMOUNT_DIGITS)
+
+    /** The most a meal may hold of calories, or of grams of protein, carbs or fat. */
+    const val AMOUNT_MOST = 10000
+
+    /** The most characters of a meal's name. */
+    const val NAME_MOST = 200
+
+    private const val AMOUNT_DIGITS = 5
+
+    /** How a meal from a photo is marked once it is saved: as it was estimated, or with numbers typed over the estimate. */
+    fun source(estimate: MealEstimate, saved: MealEstimate): String =
+        if (saved.name.trim() == estimate.name.trim() && saved.macros == estimate.macros) "gemini (user confirmed)" else "gemini (user edited)"
+
     /** What a result reads as in one sentence, for a screen reader. */
     fun spoken(estimate: MealEstimate): String =
         "${estimate.name}, ${calories(estimate)}. ${range(estimate)} kcal."

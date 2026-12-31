@@ -57,10 +57,12 @@ import app.footyos.ui.theme.MainButton
 import app.footyos.ui.theme.RatingSlider
 import app.footyos.ui.theme.Space
 import app.footyos.ui.theme.Stepper
+import app.footyos.ui.theme.TypedEntry
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.time.format.DateTimeParseException
 import java.util.Locale
+import kotlin.math.roundToInt
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.ensureActive
@@ -192,6 +194,7 @@ private fun Review(draft: MatchDraft, onEdit: ((MatchDraft) -> MatchDraft) -> Un
                 stacked = true,
                 canLess = draft.goals > 0,
                 canMore = draft.goals < MatchDraft.MAX_COUNT,
+                typed = TypedEntry(draft.goals.toDouble(), 0.0, MatchDraft.MAX_COUNT.toDouble()) { typed -> onEdit { it.goalsTyped(typed.roundToInt()) } },
             )
             Stepper(
                 label = "Assists",
@@ -201,6 +204,7 @@ private fun Review(draft: MatchDraft, onEdit: ((MatchDraft) -> MatchDraft) -> Un
                 stacked = true,
                 canLess = draft.assists > 0,
                 canMore = draft.assists < MatchDraft.MAX_COUNT,
+                typed = TypedEntry(draft.assists.toDouble(), 0.0, MatchDraft.MAX_COUNT.toDouble()) { typed -> onEdit { it.assistsTyped(typed.roundToInt()) } },
             )
             Stepper(
                 label = "Minutes",
@@ -210,6 +214,8 @@ private fun Review(draft: MatchDraft, onEdit: ((MatchDraft) -> MatchDraft) -> Un
                 stacked = true,
                 canLess = draft.minutes > 0,
                 canMore = draft.minutes < MatchDraft.MAX_MINUTES,
+                // Typed, the minutes can be any minute, not only every fifth.
+                typed = TypedEntry(draft.minutes.toDouble(), 0.0, MatchDraft.MAX_MINUTES.toDouble(), unit = "min") { typed -> onEdit { it.minutesTyped(typed.roundToInt()) } },
             )
         }
         Spacer(Modifier.height(Space.x24))

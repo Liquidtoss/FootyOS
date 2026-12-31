@@ -40,6 +40,17 @@ class SessionTextTest {
         assertNull(LogDraft(40.0, 3, null).entry(carry, "2026-12-30").reps)
     }
 
+    @Test fun aTypedLoadKeepsItsHalfPoundAndStaysInRange() {
+        assertEquals(53.0, LogRules.typedLoad(53.0), 0.0)
+        assertEquals(44.5, LogRules.typedLoad(44.5), 0.0)
+        assertEquals(44.3, LogRules.typedLoad(44.25), 0.0)
+        assertEquals(2000.0, LogRules.typedLoad(2500.0), 0.0)
+        assertEquals(0.0, LogRules.typedLoad(-3.0), 0.0)
+        // Typed in once, the load is stored as it was typed, and stepped on from there.
+        assertEquals(53.0, LogDraft(LogRules.typedLoad(53.0), 4, 8).entry(swing, "2026-12-30").loadLb!!, 0.0)
+        assertEquals(45.5, LogRules.stepLoad(LogRules.typedLoad(44.5), +1), 0.0)
+    }
+
     @Test fun theLoadStepsByAPoundAndStaysInRange() {
         assertEquals(54.0, LogRules.stepLoad(53.0, +1), 0.0)
         assertEquals(43.5, LogRules.stepLoad(44.5, -1), 0.0)
@@ -112,19 +123,24 @@ class SessionTextTest {
         assertEquals("Next: upper body, Monday.", FinishText.next(WeekPlan.on(DayOfWeek.MONDAY)))
     }
 
-    @Test fun theFinishPageShowsUpToThreeResults() {
+    @Test fun theFinishPageShowsEveryBestThenTheSetsAndTheTime() {
         fun summary(vararg bests: String) = FinishSummary(done = 8, total = 8, sets = 25, minutes = 48, bests = bests.toList())
         assertEquals(listOf("Sets finished" to "25 of 25", "Time" to "48 min"), FinishText.results(summary(), 25))
         assertEquals(
             listOf("Kettlebell swing" to "Weight PB, +2 lb", "Sets finished" to "25 of 25", "Time" to "48 min"),
             FinishText.results(summary("Kettlebell swing: Weight PB • +2 lb"), 25),
         )
+        // Three bests are three rows, and the sets and the time still follow them.
         assertEquals(
-            listOf("Kettlebell swing" to "Weight PB, +2 lb", "Goblet squat" to "Sets PB, 4 sets", "Sets finished" to "25 of 25"),
+            listOf(
+                "Kettlebell swing" to "Weight PB, +2 lb", "Goblet squat" to "Sets PB, 4 sets", "Split squat" to "Weight PB, +5 lb",
+                "Sets finished" to "25 of 25", "Time" to "48 min",
+            ),
             FinishText.results(summary("Kettlebell swing: Weight PB • +2 lb", "Goblet squat: Sets PB • 4 sets", "Split squat: Weight PB • +5 lb"), 25),
         )
         // An exercise logged twice can bring more sets than the plan has.
         assertEquals("28", FinishText.results(summary().copy(sets = 28), 25).first().second)
+        assertEquals("6 of 8 exercises done", FinishText.exercises(summary().copy(done = 6)))
     }
 
     @Test fun theFoodPanelSaysWhatIsLeftToday() {

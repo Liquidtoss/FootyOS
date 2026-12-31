@@ -35,7 +35,7 @@ fun MainButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier,
         modifier
             .fillMaxWidth()
             .defaultMinSize(minHeight = ControlRules.MAIN_BUTTON_DP.dp)
-            .pressable(MaterialTheme.shapes.medium, enabled, onClick)
+            .pressable(MaterialTheme.shapes.medium, enabled, onClick = onClick)
             .background(if (enabled) scheme.tertiary else colors.quiet)
             .padding(horizontal = Space.x24, vertical = Space.x8),
         contentAlignment = Alignment.Center,
@@ -56,7 +56,7 @@ fun QuietButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier
     Box(
         modifier
             .defaultMinSize(minWidth = Target, minHeight = Target)
-            .pressable(MaterialTheme.shapes.medium, enabled, onClick)
+            .pressable(MaterialTheme.shapes.medium, enabled, onClick = onClick)
             .background(colors.quiet)
             .padding(horizontal = Space.x16, vertical = Space.x8),
         contentAlignment = Alignment.Center,

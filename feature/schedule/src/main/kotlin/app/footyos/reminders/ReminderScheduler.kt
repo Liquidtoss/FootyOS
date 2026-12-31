@@ -11,6 +11,7 @@ import android.net.Uri
 import app.footyos.data.SettingsRepository
 import app.footyos.domain.ReminderPlan
 import java.time.DayOfWeek
+import java.time.Instant
 import java.time.LocalDateTime
 import java.time.ZoneId
 import kotlinx.coroutines.CoroutineScope
@@ -57,7 +58,11 @@ class ReminderScheduler(context: Context) {
         matchAlarmsToDays()
     }
 
-    /** Sets the alarm of every day that is on and cancels the others. An alarm already set for the right time stays as it is. */
+    /**
+     * Sets the alarm of every day that is on and cancels the others. An alarm already set for
+     * the right time stays as it is, and so does one whose time has only just passed without it
+     * going off: it is on its way, and setting it again would put it off by a week.
+     */
     suspend fun sync() = locked {
         keepOldThursday()
         matchAlarmsToDays()
@@ -86,8 +91,12 @@ class ReminderScheduler(context: Context) {
     }
 
     private fun set(day: DayOfWeek, keepIfRight: Boolean) {
-        val at = ReminderPlan.next(day, LocalDateTime.now()).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
-        if (keepIfRight && waiting(day) != null && setFor.getLong(day.name, NEVER) == at) return
+        val zone = ZoneId.systemDefault()
+        // The time of an alarm that hasn't gone off yet. One that is a few minutes late is still on its way, and keeps its time.
+        val waitingFor = setFor.getLong(day.name, NEVER).takeIf { keepIfRight && it != NEVER && waiting(day) != null }
+        val at = ReminderPlan.next(day, LocalDateTime.now(), waitingFor?.let { Instant.ofEpochMilli(it).atZone(zone).toLocalDateTime() })
+            .atZone(zone).toInstant().toEpochMilli()
+        if (waitingFor == at) return
         val code = ReminderPlan.requestCode(day)
         val alarm = PendingIntent.getBroadcast(
             context,
@@ -95,7 +104,8 @@ class ReminderScheduler(context: Context) {
             receiverIntent().putExtra(ReminderReceiver.extraNotificationId, code),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
-        alarmManager.setWindow(AlarmManager.RTC_WAKEUP, at, WINDOW_MILLIS, alarm)
+        // Goes off while the phone is idle too, which a plain or windowed alarm would wait out. It needs no permission.
+        alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, alarm)
         setFor.edit().putLong(day.name, at).apply()
     }
 
@@ -121,7 +131,6 @@ class ReminderScheduler(context: Context) {
     private suspend fun <T> locked(block: suspend () -> T): T = withContext(Dispatchers.IO) { lock.withLock { block() } }
 
     companion object {
-        private const val WINDOW_MILLIS = 10 * 60 * 1000L
         private const val NEVER = -1L
 
         // Shared by every instance: the app's own, and the ones the receivers make.

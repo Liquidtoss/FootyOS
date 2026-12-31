@@ -100,6 +100,34 @@ class MatchDraftTest {
         assertEquals(20, MatchDraft().assists(Int.MAX_VALUE).assists)
     }
 
+    @Test fun aStoredNumberAboveItsLimitComesDownOneStepAtATime() {
+        // Stored by a version without these limits: 125 minutes, and more than twenty goals.
+        assertEquals(120, MatchDraft(minutes = 125).minutes(-1).minutes)
+        assertEquals(115, MatchDraft(minutes = 125).minutes(-1).minutes(-1).minutes)
+        assertEquals(125, MatchDraft(minutes = 130).minutes(-1).minutes)
+        assertEquals(23, MatchDraft(goals = 24).goals(-1).goals)
+        assertEquals(21, MatchDraft(assists = 22).assists(-1).assists)
+        assertEquals(0, MatchDraft(goals = 24).goals(Int.MIN_VALUE).goals)
+    }
+
+    @Test fun aStoredNumberAboveItsLimitCannotBeRaised() {
+        // Plus neither adds to it nor pulls it down to the limit.
+        assertEquals(125, MatchDraft(minutes = 125).minutes(+1).minutes)
+        assertEquals(24, MatchDraft(goals = 24).goals(+1).goals)
+        assertEquals(22, MatchDraft(assists = 22).assists(Int.MAX_VALUE).assists)
+        assertTrue(MatchDraft(minutes = 125).minutes(+1).changed)
+    }
+
+    @Test fun aTypedNumberIsHeldWithinTheLimits() {
+        assertEquals(87, MatchDraft().minutesTyped(87).minutes)
+        assertEquals(120, MatchDraft().minutesTyped(500).minutes)
+        assertEquals(0, MatchDraft().minutesTyped(-5).minutes)
+        assertEquals(3, MatchDraft().goalsTyped(3).goals)
+        assertEquals(20, MatchDraft(goals = 24).goalsTyped(21).goals)
+        assertEquals(20, MatchDraft().assistsTyped(99).assists)
+        assertTrue(MatchDraft().assistsTyped(0).changed)
+    }
+
     @Test fun goalsAndAssistsAreCountedApart() {
         val draft = MatchDraft().goals(+2).assists(+1)
         assertEquals(2, draft.goals)

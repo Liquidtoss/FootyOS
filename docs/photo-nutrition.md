@@ -41,6 +41,8 @@ Meal details are capped at 1,000 characters, sent only when Estimate meal is tap
 
 Fix foods has two fields, Foods and amounts and Cooking details. Estimate again sends the same photo with the corrected description (up to 6,000 characters including section labels), shows the new estimate on success, and caches the revision. Ordinary navigation still uses the cache. Failed revisions retain the previous usable result, including across restart. This is available while reviewing an unconfirmed meal; saving still requires confirmation. Corrections may improve an estimate but do not establish ground-truth accuracy.
 
+Edit numbers, next to Fix foods on an estimate, opens the meal's name, calories, protein, carbs and fat for typing over. It sends nothing: the photo and the estimate stay as they are, and Save meal stores the meal with what was entered. The estimate Google gave is still recorded beside the meal, and a meal whose name or numbers were changed is marked as edited by hand.
+
 ## The Food tab around it
 
 Food opens on what is left to eat today as one large number, such as "1,040 kcal left" or "120 kcal over", with what was eaten and the day's target under it, and today's meals below. Today shows the same number. A tap on a meal opens it, and Delete meal removes it with an Undo in the message that follows. Leaving the Meal photo page with an estimate that isn't saved asks first. Food goals and photo setup holds the protein, carbs and fat goals next to the Gemini setup.

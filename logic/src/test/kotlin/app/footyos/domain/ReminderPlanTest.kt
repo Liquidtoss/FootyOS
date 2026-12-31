@@ -54,6 +54,45 @@ class ReminderPlanTest {
         }
     }
 
+    @Test fun aWaitingAlarmKeepsItsTimeForAQuarterOfAnHour() {
+        val due = LocalDateTime.of(2026, 12, 31, 19, 30)
+        // At its time, and for the minutes Android may hold it back, it is still this week's.
+        for (late in listOf(0L, 1L, 5L, 14L)) {
+            assertEquals("$late min late", due, ReminderPlan.next(DayOfWeek.THURSDAY, due.plusMinutes(late), waiting = due))
+        }
+        // After that it is taken for lost, and the next one is set.
+        for (late in listOf(15L, 16L, 60L)) {
+            assertEquals("$late min late", due.plusWeeks(1), ReminderPlan.next(DayOfWeek.THURSDAY, due.plusMinutes(late), waiting = due))
+        }
+    }
+
+    @Test fun aWaitingAlarmAheadOfNowChangesNothing() {
+        val due = LocalDateTime.of(2026, 12, 31, 19, 30)
+        assertEquals(due, ReminderPlan.next(DayOfWeek.THURSDAY, thursdayMorning, waiting = due))
+        // One set for next week stays next week's after this week's has gone off.
+        assertEquals(due.plusWeeks(1), ReminderPlan.next(DayOfWeek.THURSDAY, due.plusMinutes(5), waiting = due.plusWeeks(1)))
+    }
+
+    @Test fun onlyAnAlarmSetForTheDaysOwnReminderIsKept() {
+        val due = LocalDateTime.of(2026, 12, 31, 19, 30)
+        val now = due.plusMinutes(5)
+        // Set under another clock or time zone, the alarm sits at some other minute or on another day.
+        assertEquals(due.plusWeeks(1), ReminderPlan.next(DayOfWeek.THURSDAY, now, waiting = due.minusMinutes(3)))
+        assertEquals(due.plusWeeks(1), ReminderPlan.next(DayOfWeek.THURSDAY, now, waiting = due.minusHours(1)))
+        assertEquals(LocalDateTime.of(2027, 1, 1, 9, 0), ReminderPlan.next(DayOfWeek.FRIDAY, now, waiting = due))
+        // Last week's alarm, a week late, is not on its way any more.
+        assertEquals(due.plusWeeks(1), ReminderPlan.next(DayOfWeek.THURSDAY, now, waiting = due.minusWeeks(1)))
+    }
+
+    @Test fun withoutAWaitingAlarmNothingIsEverSetForThePast() {
+        // The alarm that just went off must be followed by a later one, or it would go off again at once.
+        DayOfWeek.values().forEach { day ->
+            (0L until 7 * 24 * 4).map { thursdayMorning.plusMinutes(it * 15 + 1) }.forEach { now ->
+                assertTrue("$day from $now", ReminderPlan.next(day, now).isAfter(now))
+            }
+        }
+    }
+
     @Test fun parseDaysDropsNamesThatAreNotDays() {
         assertEquals(setOf(DayOfWeek.THURSDAY), ReminderPlan.parseDays(setOf("THURSDAY", "Funday")))
     }

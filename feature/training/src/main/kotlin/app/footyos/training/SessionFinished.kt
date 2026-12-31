@@ -25,6 +25,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
@@ -41,9 +42,10 @@ import java.time.format.TextStyle
 import java.util.Locale
 
 /**
- * What is shown once a session's last exercise is saved: how much of it got done as one large
- * number, one sentence about it, up to three results, what is left to eat today and what
- * comes next in the week. The main button and Back both lead to Today.
+ * What is shown once a session's last exercise is saved: how many of its exercises got done as
+ * one large number, one sentence about it, every best that was set, the sets and the time,
+ * what is left to eat today and what comes next in the week. The main button and Back both
+ * lead to Today.
  *
  * [calories] and [protein] are today's, eaten against target. Without them the food panel
  * only points to Food. [plannedSets] is how many sets the session asks for in all.
@@ -69,7 +71,11 @@ internal fun SessionFinished(
             Spacer(Modifier.height(Space.x8))
             Text(
                 "${summary.done} of ${summary.total}",
-                Modifier.landed().semantics { heading() },
+                // The number alone doesn't say what was counted.
+                Modifier.landed().semantics {
+                    heading()
+                    contentDescription = FinishText.exercises(summary)
+                },
                 style = MaterialTheme.typography.displayLarge,
                 color = colors.ink,
                 maxLines = 1,
@@ -146,21 +152,22 @@ internal object FinishText {
 
     private fun dayName(day: PlanDay): String = day.day.getDisplayName(TextStyle.FULL, Locale.ENGLISH)
 
+    /** What the large number counts, for a screen reader: "6 of 8 exercises done". */
+    fun exercises(summary: FinishSummary): String = "${summary.done} of ${summary.total} exercises done"
+
     /**
-     * Up to three rows, each a name and its value: the first bests, then the sets and the time
-     * as far as there is room. A best comes as "Kettlebell swing: Weight PB • +2 lb".
+     * The rows under the headline, each a name and its value: one for every best the headline
+     * counts, then the sets and the time, which are always there. The page scrolls, so none is
+     * left out for want of room. A best comes as "Kettlebell swing: Weight PB • +2 lb".
      */
     fun results(summary: FinishSummary, plannedSets: Int): List<Pair<String, String>> {
-        val bests = summary.bests.take(MOST_BESTS).map { best ->
+        val bests = summary.bests.map { best ->
             if (": " in best) best.substringBefore(": ") to LogRules.plain(best.substringAfter(": ")) else "New best" to LogRules.plain(best)
         }
         // More sets than planned are possible, by logging an exercise twice. Then the plan says nothing.
         val sets = if (summary.sets <= plannedSets) "${summary.sets} of $plannedSets" else "${summary.sets}"
-        return (bests + ("Sets finished" to sets) + ("Time" to "${summary.minutes} min")).take(MOST_ROWS)
+        return bests + ("Sets finished" to sets) + ("Time" to "${summary.minutes} min")
     }
-
-    private const val MOST_ROWS = 3
-    private const val MOST_BESTS = 2
 
     /** "55 g protein and 1,040 kcal left today", or how far over either one is. */
     fun food(calories: Amount?, protein: Amount?): String = when {
