@@ -202,7 +202,12 @@ class TrainingFlowTest {
         awaitMoving("the clip to play before the exercise is started")
 
         compose.runOnIdle { covered.value = true }
-        compose.waitUntil("the clip to stop", WAIT_MS) { difference(picture(), picture()) < CLIP_MOVED }
+        // Two looks right after each other can match while the clip still plays, so the looks are half a second apart.
+        compose.waitUntil("the clip to stop", WAIT_MS) {
+            val before = picture()
+            SystemClock.sleep(500)
+            difference(before, picture()) < CLIP_MOVED
+        }
         val held = picture()
         val until = SystemClock.uptimeMillis() + 1_500
         while (SystemClock.uptimeMillis() < until) {
