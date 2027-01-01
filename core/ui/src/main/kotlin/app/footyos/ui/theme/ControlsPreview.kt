@@ -3,6 +3,7 @@ package app.footyos.ui.theme
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -22,6 +23,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import app.footyos.domain.Amount
@@ -44,6 +46,14 @@ private fun PitchDark() = FootyOsTheme(dark = true) { Pitches() }
 @Preview(name = "Pitch and glass, light", widthDp = 392, heightDp = 1216)
 @Composable
 private fun PitchLight() = FootyOsTheme(dark = false) { Pitches() }
+
+@Preview(name = "Whole field, dark", widthDp = 392, heightDp = 640)
+@Composable
+private fun WholeFieldDark() = FootyOsTheme(dark = true) { WholeField() }
+
+@Preview(name = "Whole field, light", widthDp = 392, heightDp = 640)
+@Composable
+private fun WholeFieldLight() = FootyOsTheme(dark = false) { WholeField() }
 
 @Preview(name = "States, dark", widthDp = 392, heightDp = 880)
 @Composable
@@ -156,6 +166,14 @@ private fun Pitches() = Sheet {
         Pitch(PitchRun.StopAndGo, lit = false, Modifier.weight(1f).height(320.dp))
     }
     Pitch(run = null, lit = false, Modifier.fillMaxWidth().height(160.dp))
+}
+
+@Composable
+private fun WholeField() = BoxWithConstraints(Modifier.fillMaxSize()) {
+    val whole = with(LocalDensity.current) {
+        FieldViews.whole(maxWidth.toPx(), edge = Space.x8.toPx(), room = Space.x16.toPx()..(maxHeight - Space.x16).toPx(), least = 0f)
+    }
+    Pitch(run = null, lit = true, Modifier.fillMaxSize(), view = { whole })
 }
 
 @Composable

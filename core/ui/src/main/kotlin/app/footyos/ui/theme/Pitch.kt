@@ -14,6 +14,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.unit.Dp
 import kotlin.math.acos
@@ -25,8 +26,8 @@ enum class PitchRun { CutInside, BodyFeint, StopAndGo }
 
 // A full-size pitch in metres, seen from above with the goal at the top. Places on it are
 // given as metres from the left touchline and from the goal line.
-private const val WIDTH = 68f
-private const val HALF_LENGTH = 52.5f
+private const val WIDTH = FIELD_WIDTH
+private const val HALF_LENGTH = FIELD_LENGTH / 2
 private const val MIDDLE = WIDTH / 2
 private const val BOX_WIDTH = 40.32f
 private const val BOX_DEPTH = 16.5f
@@ -35,25 +36,33 @@ private const val GOAL_AREA_DEPTH = 5.5f
 private const val PENALTY_SPOT = 11f
 private const val CIRCLE = 9.15f
 private const val GOAL_WIDTH = 7.32f
-private const val GOAL_DEPTH = 2f
 private const val CORNER = 1f
 
 private const val CHALK = 0.55f
 
 /**
- * The attacking half from above, to scale and as wide as it is given, with the goal at the
- * top. The grass and the touchlines carry on below the halfway line for as far as there is
- * room. [run] is the one thing in orange. The pale dot beside it is the defender.
+ * The field from above, to scale and as wide as it is given, with the attacked goal at the
+ * top. The other half is drawn for as far as there is room, and the grass fills the rest.
+ * [run] is the one thing in orange. The pale dot beside it is the defender.
  * [lit] switches the floodlights on. They and their glow show in the dark scheme only.
  * [top] is how far down the goal line lies, for a pitch that runs on under a heading: the
  * grass and the glow of the lights fill the room above it.
+ * [view] says how the field lies instead of [top], for a field that moves, and [runAlpha] how
+ * much of the run shows. Both are read while drawing, so a change of either composes nothing again.
  */
 @Composable
-fun Pitch(run: PitchRun?, lit: Boolean, modifier: Modifier = Modifier, top: Dp = Space.x16) {
+fun Pitch(
+    run: PitchRun?,
+    lit: Boolean,
+    modifier: Modifier = Modifier,
+    top: Dp = Space.x16,
+    view: (() -> FieldView)? = null,
+    runAlpha: () -> Float = { 1f },
+) {
     val colors = LocalFootyColors.current
     val orange = MaterialTheme.colorScheme.tertiary
     val dark = colors.ground.luminance() < 0.5f
-    Canvas(modifier, contentDescription = describe(run)) {
+    Canvas(modifier, contentDescription = pitchWords(run)) {
         val band = Space.x48.toPx()
         var mown = 0f
         var bands = 0
@@ -63,8 +72,8 @@ fun Pitch(run: PitchRun?, lit: Boolean, modifier: Modifier = Modifier, top: Dp =
             bands++
         }
 
-        val edge = Space.x8.toPx()
-        val field = Field(left = edge, top = top.toPx(), scale = (size.width - 2 * edge) / WIDTH)
+        val seen = view?.invoke() ?: FieldViews.first(size.width, edge = Space.x8.toPx(), top = top.toPx())
+        val field = Field(left = size.width / 2 - MIDDLE * seen.metre, top = seen.top, scale = seen.metre)
         val corners = listOf(field.at(0f, 0f), field.at(WIDTH, 0f))
         if (lit && dark) {
             for (corner in corners) {
@@ -79,7 +88,7 @@ fun Pitch(run: PitchRun?, lit: Boolean, modifier: Modifier = Modifier, top: Dp =
                 )
             }
         }
-        drawLines(field, colors.ink)
+        clipRect { drawLines(field, colors.ink) }
         // The lamps go with their glow. Without it, four dots at the screen's edge read as a fault.
         if (lit && dark) {
             val apart = Space.x4.toPx()
@@ -89,11 +98,13 @@ fun Pitch(run: PitchRun?, lit: Boolean, modifier: Modifier = Modifier, top: Dp =
                 }
             }
         }
-        if (run != null) drawRun(run, field, orange, colors.ink)
+        val shown = runAlpha()
+        if (run != null && shown > 0f) drawRun(run, field, orange.copy(alpha = shown), colors.ink.copy(alpha = shown))
     }
 }
 
-private fun describe(run: PitchRun?): String {
+/** What a screen reader says for a [Pitch] with [run] on it. */
+fun pitchWords(run: PitchRun?): String {
     val pitch = "The attacking half of the pitch from above"
     return when (run) {
         null -> "$pitch."
@@ -118,26 +129,34 @@ private class Field(val left: Float, val top: Float, val scale: Float) {
         cubicTo(first.x, first.y, second.x, second.y, end.x, end.y)
     }
 
-    /** Three sides of a box that stands on the goal line, [width] across and [depth] out. */
-    fun Path.onGoalLine(width: Float, depth: Float) {
-        start(MIDDLE - width / 2, 0f)
-        line(MIDDLE - width / 2, depth)
-        line(MIDDLE + width / 2, depth)
-        line(MIDDLE + width / 2, 0f)
+    /** Three sides of a box that stands on the goal line of [end], [width] across and [depth] into the field. */
+    fun Path.onGoalLine(end: End, width: Float, depth: Float) {
+        start(MIDDLE - width / 2, end.line)
+        line(MIDDLE - width / 2, end.line + end.into * depth)
+        line(MIDDLE + width / 2, end.line + end.into * depth)
+        line(MIDDLE + width / 2, end.line)
     }
+}
+
+/** One end of the field: its goal [line], the way [into] the field from there, and where the arcs in its two corners start. */
+private enum class End(val line: Float, val into: Float, val leftCorner: Float, val rightCorner: Float) {
+    Attacked(line = 0f, into = 1f, leftCorner = 0f, rightCorner = 90f),
+    Defended(line = FIELD_LENGTH, into = -1f, leftCorner = 270f, rightCorner = 180f),
 }
 
 private fun DrawScope.drawLines(field: Field, ink: Color) = with(field) {
     val chalk = ink.copy(alpha = CHALK)
     val thin = Stroke(width = Space.x4.toPx() / 2, join = StrokeJoin.Round)
     val marked = Path().apply {
-        // Both touchlines leave the picture at the bottom: the other half lies beyond it.
-        moveTo(at(0f, 0f).x, size.height)
-        line(0f, 0f)
+        start(0f, 0f)
         line(WIDTH, 0f)
-        lineTo(at(WIDTH, 0f).x, size.height)
-        onGoalLine(BOX_WIDTH, BOX_DEPTH)
-        onGoalLine(GOAL_AREA_WIDTH, GOAL_AREA_DEPTH)
+        line(WIDTH, FIELD_LENGTH)
+        line(0f, FIELD_LENGTH)
+        close()
+        for (end in End.entries) {
+            onGoalLine(end, BOX_WIDTH, BOX_DEPTH)
+            onGoalLine(end, GOAL_AREA_WIDTH, GOAL_AREA_DEPTH)
+        }
         start(0f, HALF_LENGTH)
         line(WIDTH, HALF_LENGTH)
     }
@@ -147,21 +166,18 @@ private fun DrawScope.drawLines(field: Field, ink: Color) = with(field) {
         drawArc(chalk, start, sweep, useCenter = false, topLeft = at(x - radius, y - radius), size = Size(2 * radius * scale, 2 * radius * scale), style = thin)
 
     arc(MIDDLE, HALF_LENGTH, CIRCLE, 0f, 360f)
-    // Only the part of the circle around the penalty spot that lies outside the box is marked.
-    val reach = Math.toDegrees(acos((BOX_DEPTH - PENALTY_SPOT) / CIRCLE).toDouble()).toFloat()
-    arc(MIDDLE, PENALTY_SPOT, CIRCLE, 90f - reach, 2 * reach)
-    arc(0f, 0f, CORNER, 0f, 90f)
-    arc(WIDTH, 0f, CORNER, 90f, 90f)
-    drawCircle(chalk, thin.width, at(MIDDLE, PENALTY_SPOT))
     drawCircle(chalk, thin.width, at(MIDDLE, HALF_LENGTH))
-
-    val goal = Path().apply {
-        start(MIDDLE - GOAL_WIDTH / 2, 0f)
-        line(MIDDLE - GOAL_WIDTH / 2, -GOAL_DEPTH)
-        line(MIDDLE + GOAL_WIDTH / 2, -GOAL_DEPTH)
-        line(MIDDLE + GOAL_WIDTH / 2, 0f)
+    // Only the part of the circle around a penalty spot that lies outside the box is marked.
+    val reach = Math.toDegrees(acos((BOX_DEPTH - PENALTY_SPOT) / CIRCLE).toDouble()).toFloat()
+    for (end in End.entries) {
+        val spot = end.line + end.into * PENALTY_SPOT
+        arc(MIDDLE, spot, CIRCLE, end.into * 90f - reach, 2 * reach)
+        drawCircle(chalk, thin.width, at(MIDDLE, spot))
+        arc(0f, end.line, CORNER, end.leftCorner, 90f)
+        arc(WIDTH, end.line, CORNER, end.rightCorner, 90f)
+        // The goal stands behind its line.
+        drawPath(Path().apply { onGoalLine(end, GOAL_WIDTH, -GOAL_DEPTH) }, ink, style = thin)
     }
-    drawPath(goal, ink, style = thin)
 }
 
 private fun DrawScope.drawRun(run: PitchRun, field: Field, orange: Color, ink: Color) = with(field) {

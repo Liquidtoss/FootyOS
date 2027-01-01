@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.FitnessCenter
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.Insights
@@ -180,13 +179,15 @@ fun FootyOsApp(link: Uri?, onLinkOpened: () -> Unit) {
                 }
             },
             front = {
-                if (nav.showing == Destination.Today) {
-                    // Beside Today's date. It stands here and not on the page, because glass has to be in front.
-                    IconChip(Icons.Outlined.CalendarMonth, "Your week", { move(nav.open(Destination.Schedule)) }, Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(Space.x16))
-                }
                 SnackbarHost(messages.host, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = barSpace))
                 if (barShown) {
-                    TabBar(Tabs, nav.tab.ordinal, { move(nav.select(Tab.entries[it], trainPageOn(LocalDate.now().dayOfWeek))) }, Modifier.align(Alignment.BottomCenter))
+                    val onTab = { index: Int ->
+                        val tab = Tab.entries[index]
+                        // The tab opens Today on its first screen. Back leads to Today as it was left.
+                        if (tab == Tab.Today) pages.removeState(Destination.Today.name)
+                        move(nav.select(tab, trainPageOn(LocalDate.now().dayOfWeek)))
+                    }
+                    TabBar(Tabs, nav.tab.ordinal, onTab, Modifier.align(Alignment.BottomCenter))
                 }
             },
         )
