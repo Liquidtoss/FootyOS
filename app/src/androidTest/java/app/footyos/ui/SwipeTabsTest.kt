@@ -84,6 +84,18 @@ class SwipeTabsTest {
         compose.waitUntil(WAIT_MS) { !compose.shows(hasText("Useful here")) }
     }
 
+    @Test fun theSessionPickedInTrainIsStillThereAfterASwipeAwayAndBack() {
+        compose.openTab("Train")
+        for (session in listOf("Ball", "Upper")) {
+            compose.tap(tab(session))
+            swipe(-1)
+            on("Food")
+            swipe(1)
+            on("Train")
+            compose.onNode(tab(session)).assertIsSelected()
+        }
+    }
+
     @Test fun anOpenDrillAndAChoiceKeepSidewaysMovesToThemselves() {
         compose.openField()
         val choices = compose.onNodeWithText("Dribble").fetchSemanticsNode().boundsInRoot.center

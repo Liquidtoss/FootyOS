@@ -24,6 +24,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.Saver
@@ -36,7 +37,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleStartEffect
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.rememberLifecycleOwner
 import androidx.lifecycle.viewmodel.compose.viewModel
 import app.footyos.FootyOsApplication
 import app.footyos.data.AppContainer
@@ -89,6 +93,9 @@ fun FootyOsApp(link: Uri?, onLinkOpened: () -> Unit) {
     // How often Today was asked for. Today alone is keyed by it, because what a page kept is only found again under the same keys.
     var todays by rememberSaveable { mutableIntStateOf(0) }
     val swipe = rememberTabSwipe()
+    // The page Train was left on and the day of that, for a swipe back to it. A tap on Train leads to the day's own.
+    var trainLeft by rememberSaveable { mutableStateOf<Destination?>(null) }
+    var trainLeftOn by rememberSaveable { mutableLongStateOf(0) }
     // What the page beside the one on show says about the whole screen and about unsaved things. It counts once that page is the one on show.
     val wholeBeside = remember { mutableMapOf<Destination, Boolean>() }
     val unsavedBeside = remember { mutableMapOf<Destination, Boolean>() }
@@ -106,6 +113,10 @@ fun FootyOsApp(link: Uri?, onLinkOpened: () -> Unit) {
         }
         // Coming to Train from elsewhere on a later day, or starting it over, shows the session due today.
         gym = gym.after(nav, next, LocalDate.now())
+        if (nav.tab == Tab.Train) {
+            trainLeft = nav.page
+            trainLeftOn = LocalDate.now().toEpochDay()
+        }
         if (next.showing != nav.showing) {
             fullScreen = false
             unsaved = false
@@ -171,11 +182,14 @@ fun FootyOsApp(link: Uri?, onLinkOpened: () -> Unit) {
                 Box(
                     Modifier.fillMaxSize().background(colors.ground).swipesTabs(
                         swipe,
-                        nav,
+                        { nav },
                         // What would be lost by leaving is asked about first, which a page that is half gone can't do.
                         enabled = barShown && !unsaved,
-                        next = { side -> nav.beside(side, trainPageOn(LocalDate.now().dayOfWeek)) },
-                        // The pages lie side by side, so Today is found as it was left, the way Back finds it.
+                        next = { side ->
+                            val today = LocalDate.now()
+                            nav.beside(side, trainLeft?.takeIf { trainLeftOn == today.toEpochDay() } ?: trainPageOn(today.dayOfWeek))
+                        },
+                        // The pages lie side by side, so each is found as it was left, the way Back finds Today.
                         onTurn = {
                             go(it, back = true)
                             fullScreen = wholeBeside.remove(it.showing) == true
@@ -194,7 +208,9 @@ fun FootyOsApp(link: Uri?, onLinkOpened: () -> Unit) {
                             if (at.cover != null) {
                                 IconChip(Icons.AutoMirrored.Filled.ArrowBack, "Back", ::back, Modifier.padding(horizontal = Space.x16, vertical = Space.x8))
                             }
-                            pages.SaveableStateProvider(at.showing.name) {
+                            // A page that is only half in view loads what it shows, but nothing runs in it: no session and no clip.
+                            val awake = rememberLifecycleOwner(if (at === nav) Lifecycle.State.RESUMED else Lifecycle.State.STARTED)
+                            CompositionLocalProvider(LocalLifecycleOwner provides awake) { pages.SaveableStateProvider(at.showing.name) {
                                 Page(at.showing, container, messages, gym.after(nav, at, LocalDate.now()).kind, fullScreen && onShow(), matchId, weighIn,
                                     // Asked for by its name alone, the review is for today's match.
                                     open = { if (it == Destination.Match) openMatch(null) else move(nav.open(it)) },
@@ -213,9 +229,11 @@ fun FootyOsApp(link: Uri?, onLinkOpened: () -> Unit) {
                                     // Nothing is left to lose by then, so these two go without asking.
                                     onMatchSaved = { go(nav.open(Destination.Progress)) },
                                     onSessionDone = { go(nav.open(it)) })
-                            }
+                            } }
                         }
                     }
+                    // Last, so it comes before what the pages do on Back: while they move, Back only brings them to rest.
+                    if (beside != null) BackHandler { swipe.clear() }
                 }
             },
             front = {

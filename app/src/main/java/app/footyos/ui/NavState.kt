@@ -48,7 +48,7 @@ data class NavState(val page: Destination = Destination.Today, val cover: Destin
         return NavState(first, cover = null, resets = if (tab == this.tab) resets + 1 else resets)
     }
 
-    /** The tab beside this one, as a tap on it would show it: the next with a [side] of 1, the one before with -1. Null where there is none, or under a cover. */
+    /** The tab beside this one, the next with a [side] of 1, the one before with -1. Train shows [trainPage]. Null where there is none, or under a cover. */
     fun beside(side: Int, trainPage: Destination): NavState? =
         if (cover != null) null else Tab.entries.getOrNull(tab.ordinal + side)?.let { select(it, trainPage) }
 

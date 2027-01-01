@@ -74,10 +74,10 @@ internal class TabSwipe(private val scope: CoroutineScope, private val animated:
         offset = if (beside == null) 0f else to
     }
 
-    /** The finger let go at [velocity]. [onTurn] is called at once when the page beside is the one to show from now on. */
-    fun release(velocity: Float, from: NavState, onTurn: (NavState) -> Unit) {
+    /** The finger let go at [velocity], with [from] on show. [onTurn] is called at once when the page beside is the one to show from now on, which [mayTurn] can rule out. */
+    fun release(velocity: Float, from: NavState, mayTurn: Boolean, onTurn: (NavState) -> Unit) {
         val to = beside ?: return clear()
-        if (turns(offset, velocity, to.side, width, flick)) {
+        if (mayTurn && turns(offset, velocity, to.side, width, flick)) {
             val at = offset + to.side * width
             // This may clear everything, as going to a tab any other way does.
             onTurn(to.nav)
@@ -117,9 +117,11 @@ internal fun rememberTabSwipe(): TabSwipe {
  * scrolling up or down.
  */
 @Composable
-internal fun Modifier.swipesTabs(swipe: TabSwipe, nav: NavState, enabled: Boolean, next: (side: Int) -> NavState?, onTurn: (NavState) -> Unit): Modifier {
+internal fun Modifier.swipesTabs(swipe: TabSwipe, nav: () -> NavState, enabled: Boolean, next: (side: Int) -> NavState?, onTurn: (NavState) -> Unit): Modifier {
     val focus = LocalFocusManager.current
     val nextNow by rememberUpdatedState(next)
+    // It can turn false under a finger, and that ends the swipe like letting go.
+    val enabledNow by rememberUpdatedState(enabled)
     return onSizeChanged {
         // Turning the phone leaves nothing for a finger to hold on to.
         if (swipe.width != 0 && swipe.width != it.width) swipe.clear()
@@ -134,6 +136,6 @@ internal fun Modifier.swipesTabs(swipe: TabSwipe, nav: NavState, enabled: Boolea
             // The keyboard belongs to the page that is leaving.
             focus.clearFocus()
         },
-        onDragStopped = { velocity -> swipe.release(velocity, nav, onTurn) },
+        onDragStopped = { velocity -> swipe.release(velocity, nav(), enabledNow, onTurn) },
     )
 }

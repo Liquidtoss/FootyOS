@@ -6,6 +6,8 @@ build/
 
 # Clips that must never be published. This repository is public.
 core/clips/private/
+# App files to install can hold those clips
+*.apk
 *.iml
 *.jks
 *.keystore

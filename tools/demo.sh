@@ -6,8 +6,10 @@
 set -euo pipefail
 out=${1:?"usage: tools/demo.sh <out.apk>"}
 key=~/.android/debug.keystore
+case $out in /*|?:*) ;; *) out=$PWD/$out ;; esac
 [ -f "$key" ] || { echo "No key at $key. A new one would make a file that can't update the app on the phone." >&2; exit 1; }
 cd "$(dirname "$0")/.."
+[ -d core/clips/private/res/raw ] || echo "Without the private clips: the moves on the pitch have no clip in this file." >&2
 # The time in UTC as year, day of the year, hour and minute. It always rises and fits what Android allows.
 version=$(date -u +%y%j%H%M)
 "${GRADLE:-gradle}" -q :app:assembleRelease -PdemoVersion="$version"
