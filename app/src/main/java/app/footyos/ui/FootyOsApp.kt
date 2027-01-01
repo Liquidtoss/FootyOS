@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.FitnessCenter
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.Insights
@@ -22,6 +21,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.Saver
@@ -79,11 +79,18 @@ fun FootyOsApp(link: Uri?, onLinkOpened: () -> Unit) {
     var unsaved by remember { mutableStateOf(false) }
     // The stored match the review on show is for. Null for today's match, which is what every way in but Progress opens.
     var matchId by rememberSaveable { mutableStateOf<Long?>(null) }
-    // Where the user asked to go while either was so. It waits for their answer.
-    var leaveFor by remember { mutableStateOf<NavState?>(null) }
+    // What going where the user asked to does, while either was so. It waits for their answer.
+    var leave by remember { mutableStateOf<(() -> Unit)?>(null) }
     val pages = rememberSaveableStateHolder()
+    // How often Today was asked for. Today alone is keyed by it, because what a page kept is only found again under the same keys.
+    var todays by rememberSaveable { mutableIntStateOf(0) }
 
-    fun go(next: NavState) {
+    /** Shows [next]. Today opens on its first screen, and only [back] leads to it as it was left. */
+    fun go(next: NavState, back: Boolean = false) {
+        if (next.showing == Destination.Today && !back) {
+            pages.removeState(Destination.Today.name)
+            todays++
+        }
         if (next.resets != nav.resets) {
             // The tab starts over, so what its screens kept is dropped.
             Destination.entries.filter { NavState(it).tab == next.tab }.forEach { pages.removeState(it.name) }
@@ -103,8 +110,12 @@ fun FootyOsApp(link: Uri?, onLinkOpened: () -> Unit) {
     }
 
     /** Goes to [next], after asking first when that would end what fills the screen now or lose what was entered. */
-    fun move(next: NavState) {
-        if ((fullScreen || unsaved) && next.showing != nav.showing) leaveFor = next else go(next)
+    fun move(next: NavState, back: Boolean = false) {
+        if ((fullScreen || unsaved) && next.showing != nav.showing) leave = { go(next, back) } else go(next, back)
+    }
+
+    fun back() {
+        nav.back()?.let { move(it, back = true) }
     }
 
     /** Opens the review of the stored match [id], or of today's match without one. */
@@ -138,7 +149,7 @@ fun FootyOsApp(link: Uri?, onLinkOpened: () -> Unit) {
         onStopOrDispose { }
     }
 
-    BackHandler(enabled = nav.back() != null) { nav.back()?.let(::move) }
+    BackHandler(enabled = nav.back() != null) { back() }
 
     val messages = viewModel { Messages() }
     val barShown = nav.cover == null && !fullScreen
@@ -153,9 +164,9 @@ fun FootyOsApp(link: Uri?, onLinkOpened: () -> Unit) {
                 val within = if (edgeToEdge) Modifier else Modifier.statusBarsPadding().navigationBarsPadding().padding(bottom = barSpace)
                 Column(Modifier.fillMaxSize().background(colors.ground).then(within)) {
                     if (nav.cover != null) {
-                        IconChip(Icons.AutoMirrored.Filled.ArrowBack, "Back", { nav.back()?.let(::move) }, Modifier.padding(horizontal = Space.x16, vertical = Space.x8))
+                        IconChip(Icons.AutoMirrored.Filled.ArrowBack, "Back", ::back, Modifier.padding(horizontal = Space.x16, vertical = Space.x8))
                     }
-                    key(nav.resets) {
+                    key(nav.resets, if (nav.showing == Destination.Today) todays else 0) {
                         pages.SaveableStateProvider(nav.showing.name) {
                             Page(nav.showing, container, messages, gym.kind, fullScreen, matchId, weighIn,
                                 // Asked for by its name alone, the review is for today's match.
@@ -180,25 +191,22 @@ fun FootyOsApp(link: Uri?, onLinkOpened: () -> Unit) {
                 }
             },
             front = {
-                if (nav.showing == Destination.Today) {
-                    // Beside Today's date. It stands here and not on the page, because glass has to be in front.
-                    IconChip(Icons.Outlined.CalendarMonth, "Your week", { move(nav.open(Destination.Schedule)) }, Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(Space.x16))
-                }
                 SnackbarHost(messages.host, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = barSpace))
                 if (barShown) {
-                    TabBar(Tabs, nav.tab.ordinal, { move(nav.select(Tab.entries[it], trainPageOn(LocalDate.now().dayOfWeek))) }, Modifier.align(Alignment.BottomCenter))
+                    val onTab = { index: Int -> move(nav.select(Tab.entries[index], trainPageOn(LocalDate.now().dayOfWeek))) }
+                    TabBar(Tabs, nav.tab.ordinal, onTab, Modifier.align(Alignment.BottomCenter))
                 }
             },
         )
     }
 
-    leaveFor?.let { next ->
+    leave?.let { goThere ->
         if (unsaved) {
-            LeaveDialog(onStay = { leaveFor = null }, onLeave = { leaveFor = null; go(next) })
+            LeaveDialog(onStay = { leave = null }, onLeave = { leave = null; goThere() })
         } else {
             LeaveDialog(
-                onStay = { leaveFor = null },
-                onLeave = { leaveFor = null; go(next) },
+                onStay = { leave = null },
+                onLeave = { leave = null; goThere() },
                 title = "Leave this session?",
                 detail = "The exercise you are doing stops here. Sets you already logged stay saved.",
             )

@@ -24,6 +24,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -57,11 +58,12 @@ import app.footyos.ui.theme.Space
 fun ExerciseDemo(exercise: Exercise, playing: Boolean = true) =
     DemoPlayer(remember(exercise.id) { Demo.of(exercise) }, playing)
 
+/** Plays [demo] with its controls. One with wings starts on the left wing, or on the right one with [startRight]. */
 @Composable
-fun DemoPlayer(demo: Demo, playing: Boolean = true) = key(demo.clip) {
+fun DemoPlayer(demo: Demo, playing: Boolean = true, startRight: Boolean = false) = key(demo.clip) {
     var paused by remember { mutableStateOf(false) }
     var slow by remember { mutableStateOf(false) }
-    var rightWing by remember { mutableStateOf(false) }
+    var rightWing by rememberSaveable { mutableStateOf(startRight) }
     var failed by remember { mutableStateOf(false) }
     var clip by remember { mutableIntStateOf(demo.clip) }
     Column(verticalArrangement = Arrangement.spacedBy(Space.x8)) {
@@ -75,7 +77,7 @@ fun DemoPlayer(demo: Demo, playing: Boolean = true) = key(demo.clip) {
                     clip,
                     running = playing && !paused,
                     speed = if (slow) 0.5f else 1f,
-                    mirrored = demo.hasWings && !rightWing,
+                    mirrored = demo.hasWings && rightWing == demo.filmedLeft,
                     onFailed = { failed = true },
                     modifier = Modifier.align(Alignment.CenterHorizontally).widthIn(max = 360.dp).fillMaxWidth().aspectRatio(1f)
                         .clip(MaterialTheme.shapes.medium),

@@ -1,7 +1,6 @@
 package app.footyos.ui
 
 import android.graphics.Bitmap
-import android.provider.Settings
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -24,7 +23,6 @@ import app.footyos.ui.theme.FootyOsTheme
 import app.footyos.ui.theme.LocalFootyColors
 import java.time.LocalDate
 import kotlinx.coroutines.runBlocking
-import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Before
 import org.junit.Rule
@@ -33,23 +31,12 @@ import org.junit.Test
 /** The page a finished session ends on, with the phone's animations switched off. */
 class FinishScreenTest {
     @get:Rule(order = 0) val storage = OwnStorage()
-    @get:Rule(order = 1) val compose = createComposeRule()
+    @get:Rule(order = 1) val animations = AnimatorScale(0f)
+    @get:Rule(order = 2) val compose = createComposeRule()
 
-    private var scaleBefore = "null"
-
-    @Before fun animationsOff() {
-        scaleBefore = shell("settings get global animator_duration_scale").trim()
-        shell("settings put global animator_duration_scale 0")
-        waitFor("the phone's animations to be off") { scale() == 0f }
+    @Before fun quietCoach() {
         appContext.getSharedPreferences("training", 0).edit().clear().putBoolean("audio", false).commit()
     }
-
-    @After fun animationsAsBefore() {
-        if (scaleBefore.toFloatOrNull() == null) shell("settings delete global animator_duration_scale")
-        else shell("settings put global animator_duration_scale $scaleBefore")
-    }
-
-    private fun scale() = Settings.Global.getFloat(appContext.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f)
 
     @Test fun finalStateOnFirstFrameWithAnimationsOff() {
         // One exercise is left open, with an older load to beat, so the page has a best to show.

@@ -24,7 +24,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -55,8 +54,7 @@ import androidx.compose.ui.unit.dp
 import app.footyos.domain.SessionKind
 import app.footyos.domain.WeekPlan
 import app.footyos.ui.components.Demo
-import app.footyos.ui.components.DemoPlayer
-import app.footyos.ui.components.FigureCredit
+import app.footyos.ui.components.DemoDialog
 import app.footyos.ui.theme.ControlRules
 import app.footyos.ui.theme.LocalFootyColors
 import app.footyos.ui.theme.LocalMotion
@@ -64,7 +62,6 @@ import app.footyos.ui.theme.MainButton
 import app.footyos.ui.theme.Motion
 import app.footyos.ui.theme.Pitch
 import app.footyos.ui.theme.PitchRun
-import app.footyos.ui.theme.QuietButton
 import app.footyos.ui.theme.Space
 import java.time.format.TextStyle
 import java.util.Locale
@@ -72,7 +69,7 @@ import java.util.Locale
 /**
  * The ball session: the three moves to watch, each on its own piece of pitch, then what the
  * session is made of and what to remember on the left wing. A tap on a move plays its clip,
- * which is also where the wing and the angle are chosen. [onReviewMatch] opens the review of
+ * if this build has one, which is also where the wing and the angle are chosen. [onReviewMatch] opens the review of
  * today's match.
  */
 @Composable
@@ -91,7 +88,7 @@ fun FootballScreen(onReviewMatch: () -> Unit) {
             Text(sessionTime, style = MaterialTheme.typography.bodyLarge, color = colors.ink)
             Spacer(Modifier.height(Space.x24))
             Row(horizontalArrangement = Arrangement.spacedBy(Space.x8)) {
-                Move.entries.forEach { move -> MoveTile(move, { playing = move.name }, Modifier.weight(1f)) }
+                Move.entries.forEach { move -> MoveTile(move, if (move.demo == null) null else ({ playing = move.name }), Modifier.weight(1f)) }
             }
             Spacer(Modifier.height(Space.x16))
             Blocks.forEachIndexed { index, block ->
@@ -110,23 +107,8 @@ fun FootballScreen(onReviewMatch: () -> Unit) {
         MainButton("Log a match", onReviewMatch, Modifier.padding(Space.x16))
     }
 
-    Move.entries.firstOrNull { it.name == playing }?.let { move ->
-        AlertDialog(
-            onDismissRequest = { playing = null },
-            // As wide as the dialog, like the buttons of the other dialogs.
-            confirmButton = { QuietButton("Close", { playing = null }, Modifier.fillMaxWidth()) },
-            title = { Text(move.demo.name) },
-            text = {
-                Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(Space.x8)) {
-                    DemoPlayer(move.demo)
-                    FigureCredit()
-                }
-            },
-            // The surface color, so the quiet fill of the button shows on it.
-            containerColor = colors.surface,
-            titleContentColor = colors.ink,
-            textContentColor = colors.ink,
-        )
+    Move.entries.firstOrNull { it.name == playing }?.demo?.let { demo ->
+        DemoDialog(demo) { playing = null }
     }
 }
 
@@ -134,7 +116,7 @@ fun FootballScreen(onReviewMatch: () -> Unit) {
  * The three moves of the session, in the order they are shown. [window] is the part of the
  * pitch a move's tile looks at: where its run turns, clear of the play mark in the tile's corner.
  */
-private enum class Move(val label: String, val run: PitchRun, val demo: Demo, val window: Alignment) {
+private enum class Move(val label: String, val run: PitchRun, val demo: Demo?, val window: Alignment) {
     // The left wing by the box, with the goal the shot ends in.
     CutInside("Cut inside", PitchRun.CutInside, Demo.cutInside, BiasAlignment(horizontalBias = -1f, verticalBias = -0.9f)),
 
@@ -147,10 +129,11 @@ private enum class Move(val label: String, val run: PitchRun, val demo: Demo, va
 
 /**
  * One move: its run on the pitch with a play mark, and its name underneath. The whole tile is
- * the button. It sinks a little while a finger is on it, as the other buttons do.
+ * the button. It sinks a little while a finger is on it, as the other buttons do. Without
+ * [onPlay] there is no clip, and the tile is only a picture of the run.
  */
 @Composable
-private fun MoveTile(move: Move, onPlay: () -> Unit, modifier: Modifier = Modifier) {
+private fun MoveTile(move: Move, onPlay: (() -> Unit)?, modifier: Modifier = Modifier) {
     val colors = LocalFootyColors.current
     val shape = MaterialTheme.shapes.medium
     val touches = remember { MutableInteractionSource() }
@@ -164,9 +147,9 @@ private fun MoveTile(move: Move, onPlay: () -> Unit, modifier: Modifier = Modifi
                 scaleY = scale.value
             }
             // The change of size is the answer to a touch, so there is no ripple on top of it.
-            .clickable(interactionSource = touches, indication = null, role = Role.Button, onClick = onPlay)
+            .then(if (onPlay == null) Modifier else Modifier.clickable(interactionSource = touches, indication = null, role = Role.Button, onClick = onPlay))
             // One name for the whole tile. The words under the picture would only repeat it.
-            .clearAndSetSemantics { contentDescription = "Play ${move.label}" },
+            .clearAndSetSemantics { contentDescription = if (onPlay == null) move.label else "Play ${move.label}" },
         verticalArrangement = Arrangement.spacedBy(Space.x8),
     ) {
         Box(
@@ -177,11 +160,13 @@ private fun MoveTile(move: Move, onPlay: () -> Unit, modifier: Modifier = Modifi
                 .then(if (focused) Modifier.border(Space.x4, colors.ink, shape) else Modifier),
         ) {
             Pitch(move.run, lit = false, Modifier.window(move.window))
-            Box(
-                Modifier.align(Alignment.BottomEnd).padding(Space.x8).size(Space.x32).background(colors.ink, CircleShape),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(Icons.Filled.PlayArrow, contentDescription = null, modifier = Modifier.size(Space.x24), tint = colors.ground)
+            if (onPlay != null) {
+                Box(
+                    Modifier.align(Alignment.BottomEnd).padding(Space.x8).size(Space.x32).background(colors.ink, CircleShape),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(Icons.Filled.PlayArrow, contentDescription = null, modifier = Modifier.size(Space.x24), tint = colors.ground)
+                }
             }
         }
         Text(move.label, style = MaterialTheme.typography.labelLarge, color = colors.ink)

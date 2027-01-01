@@ -10,7 +10,7 @@ android {
     buildFeatures { compose = true }
 }
 
-// Some clips are for personal use and stay out of git. Without them the app shows the public one.
+// Some clips are for personal use and stay out of git. Without them the moves on the pitch have none.
 androidComponents.onVariants { variant ->
     val private = file("private/res/raw").isDirectory
     variant.sources.kotlin?.addStaticSourceDirectory(if (private) "src/privateClips/kotlin" else "src/publicClips/kotlin")
