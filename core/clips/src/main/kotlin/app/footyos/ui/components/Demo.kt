@@ -12,8 +12,9 @@ class Demo private constructor(
     internal val note: String,
     /** The main muscles worked. The clip shows most of them in red. */
     internal val muscles: String? = null,
-    /** The clip shows the right wing. The left wing sees it mirrored. */
+    /** The clip shows the right wing, or the left one with [filmedLeft]. The other wing sees it mirrored. */
     internal val hasWings: Boolean = false,
+    internal val filmedLeft: Boolean = false,
     /** Every view of the movement, starting with [clip]. Empty when there is only one. */
     internal val angles: List<Angle> = emptyList(),
     /** One picture out of the clip, for a row in a list. The moves on the pitch have none. */
@@ -47,6 +48,23 @@ class Demo private constructor(
                 "Cruyff turn", it,
                 "Shape to cross and plant your other foot beside the ball. Hook the ball back behind that leg with the inside of your crossing foot. Then turn and sprint away.",
                 hasWings = true,
+            )
+        }
+
+        /** Null in a build without the private clips, like the [firstTouch]. */
+        val finish: Demo? = FINISH_CLIP?.let {
+            Demo(
+                "Finish across the goal", it,
+                "Push the ball a little ahead and to the side. Plant your other foot beside it, then strike it low across the goal and follow through.",
+                hasWings = true,
+            )
+        }
+        val firstTouch: Demo? = FIRST_TOUCH_CLIP?.let {
+            Demo(
+                "First touch away", it,
+                "Open up and let the ball roll across your body. Push it wide with the foot that is further from the pass, then sprint after it.",
+                hasWings = true,
+                filmedLeft = true,
             )
         }
 

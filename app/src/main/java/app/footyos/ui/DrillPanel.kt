@@ -65,6 +65,8 @@ internal fun clipOf(drill: FieldDrill): Demo? = when (drill.id) {
     "body_feint" -> Demo.bodyFeint
     "stop_and_go" -> Demo.stopStart
     "cruyff_turn" -> Demo.cruyffTurn
+    "far_post_finish" -> Demo.finish
+    "first_touch_away" -> Demo.firstTouch
     else -> null
 }
 

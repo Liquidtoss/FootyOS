@@ -15,8 +15,9 @@ a build with the private clips. New clips must play at
   `clipOf` in `DrillPanel.kt` says which clip belongs to which drill, so a new one is one more line there. The clip opens on
   the side the drill is shown on.
 - A movement can have several angles to choose from. `Demo.angles` lists them, and the first one opens.
-- Every move on the pitch can be seen on both wings: the feint, the cut inside, the stop and the Cruyff turn. Their clips
-  show the right wing, and the left wing sees them mirrored. `Demo.hasWings` marks a clip that is made this way.
+- Every move on the pitch can be seen on both wings: the feint, the cut inside, the stop, the Cruyff turn, the finish
+  and the first touch. Their clips show the right wing, and the left wing sees them mirrored. `Demo.hasWings` marks a clip
+  that is made this way, and `Demo.filmedLeft` one that shows the left wing instead.
 - Playing a clip never counts reps or moves the workout timer.
 
 ## Making or replacing a clip
@@ -38,13 +39,13 @@ on the recordings themselves, so the recordings stay out of this repository.
 
 Some clips are for personal use only, so they stay out of git in `core/clips/private/res/raw`. When that folder exists, the
 build uses it and `src/privateClips`, and the folder then has to hold every clip named there. Without it the build uses
-`src/publicClips`. The choice changes three moves:
+`src/publicClips`. The choice changes five moves:
 
 | | With the private folder | Without it |
 | --- | --- | --- |
 | Cut inside | Private clips from four angles | The public clip, one angle |
 | Stop, start, explode | A private clip | The public clip |
-| Cruyff turn | A private clip | No clip, so its drill has no "Watch the move" |
+| Cruyff turn, far-post finish, first touch away | A private clip each | No clip, so these drills have no "Watch the move" |
 
 The feint and the exercises are the same in both. Never commit the private folder, and don't share an app built with it.
 

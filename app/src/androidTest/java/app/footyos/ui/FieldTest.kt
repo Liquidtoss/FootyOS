@@ -287,8 +287,7 @@ class FieldTest {
         for (words in ELEVEN) {
             val name = words.substringBefore(',')
             val clip = clipOf(FieldDrills.all.single { it.name == name })
-            // The Cruyff turn has a clip in some builds only.
-            if (words != CRUYFF_TURN) assertEquals("a clip of $words", words in ALWAYS_WITH_CLIP, clip != null)
+            if (words !in SOMETIMES_WITH_CLIP) assertEquals("a clip of $words", words in ALWAYS_WITH_CLIP, clip != null)
             open(words)
             assertEquals("a button to the clip of $words", clip != null, compose.shows(button("Watch the move")))
             if (clip != null) {
@@ -645,6 +644,9 @@ class FieldTest {
 
         val SHOOT = listOf(CUT_INSIDE, BOX_EDGE, FAR_POST)
         val ALWAYS_WITH_CLIP = listOf(CUT_INSIDE, "Body feint, dribble, left side", "Stop and go, dribble, left side")
+
+        /** These have a clip in some builds only. */
+        val SOMETIMES_WITH_CLIP = listOf(CRUYFF_TURN, FAR_POST, FIRST_TOUCH)
 
         /** Every drill, as a screen reader names its dot. */
         val ELEVEN = SHOOT + listOf(

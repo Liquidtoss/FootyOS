@@ -77,7 +77,7 @@ fun DemoPlayer(demo: Demo, playing: Boolean = true, startRight: Boolean = false)
                     clip,
                     running = playing && !paused,
                     speed = if (slow) 0.5f else 1f,
-                    mirrored = demo.hasWings && !rightWing,
+                    mirrored = demo.hasWings && rightWing == demo.filmedLeft,
                     onFailed = { failed = true },
                     modifier = Modifier.align(Alignment.CenterHorizontally).widthIn(max = 360.dp).fillMaxWidth().aspectRatio(1f)
                         .clip(MaterialTheme.shapes.medium),
