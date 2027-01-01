@@ -13,6 +13,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -21,9 +22,12 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.hideFromAccessibility
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.style.TextAlign
 import app.footyos.domain.FieldDrill
 import app.footyos.domain.Side
 
@@ -63,13 +67,23 @@ fun FieldSpot(drill: FieldDrill, today: Boolean, onOpen: () -> Unit) {
     }
 }
 
-/** The name beside a [FieldSpot], on a patch of grass that keeps the field's lines off the letters. A tap on it counts too. */
+/**
+ * The name beside a [FieldSpot], on a patch of grass that keeps the field's lines off the letters.
+ * With large text a wide one takes two lines. A tap on it counts too.
+ */
 @Composable
 fun FieldName(drill: FieldDrill, onOpen: () -> Unit) {
     val colors = LocalFootyColors.current
     val open by rememberUpdatedState(onOpen)
+    val style = MaterialTheme.typography.labelMedium
+    val density = LocalDensity.current
+    val measurer = rememberTextMeasurer()
+    val name = remember(drill.name, style, density, measurer) {
+        val width = measurer.measure(drill.name, style, softWrap = false, density = density).size.width
+        nameLines(drill.name, with(density) { width.toDp().value })
+    }
     Text(
-        drill.name,
+        name,
         Modifier
             .pointerInput(Unit) { detectTapGestures { open() } }
             // The spot already says the name.
@@ -77,11 +91,22 @@ fun FieldName(drill: FieldDrill, onOpen: () -> Unit) {
             .padding(vertical = Space.x4)
             .background(colors.pitch, MaterialTheme.shapes.extraSmall)
             .padding(horizontal = Space.x4),
-        style = MaterialTheme.typography.labelMedium,
+        style = style,
         color = colors.ink,
-        maxLines = 1,
+        textAlign = TextAlign.Center,
+        maxLines = 2,
         softWrap = false,
     )
+}
+
+/** The widest a name is on one line, in dp. Chosen so that all eleven stand free with text at 200 %. */
+private const val WIDEST_LINE = 136f
+
+/** [name], which is [width] dp wide, in one line or else broken at the space that leaves the shortest lines. */
+internal fun nameLines(name: String, width: Float): String {
+    if (width <= WIDEST_LINE) return name
+    val space = name.indices.filter { name[it] == ' ' }.minByOrNull { maxOf(it, name.length - it - 1) } ?: return name
+    return name.replaceRange(space, space + 1, "\n")
 }
 
 /** What a screen reader says for the spot of [drill]: "Far-post finish, shoot, right side". */
@@ -105,22 +130,31 @@ enum class NameSide {
 /**
  * The side and the left edge for each of the [names], given by size in the order of their [dots],
  * which are [dot] across. A name goes below its dot, or above it if below it would touch another
- * dot or an earlier name or leave [inside]. Where neither is free it stays below. It is centred on
- * its dot and pushed sideways as far as it has to be to stay [inside].
+ * dot or an earlier name, leave [inside] or take the only place of a later name. Where not all can
+ * stand free, each takes what the earlier ones left, and one with no free place stays below. A name
+ * is centred on its dot and pushed sideways as far as it has to be to stay [inside].
  */
 fun nameSides(dots: List<Offset>, names: List<Size>, dot: Float, inside: Rect): List<Pair<NameSide, Float>> {
-    val taken = mutableListOf<Rect>()
-    return dots.mapIndexed { index, own ->
-        val name = names[index]
-        val left = (own.x - name.width / 2).coerceAtMost(inside.right - name.width).coerceAtLeast(inside.left)
-        fun place(side: NameSide) = Rect(Offset(left, side.top(own.y, name.height, dot)), name)
-        fun free(place: Rect) = place.top >= inside.top && place.bottom <= inside.bottom &&
-            taken.none(place::overlaps) &&
-            dots.withIndex().none { (other, at) -> other != index && place.distanceTo(at) < dot / 2 }
-        val side = NameSide.entries.firstOrNull { free(place(it)) } ?: NameSide.Below
-        taken += place(side)
-        side to left
+    val lefts = dots.mapIndexed { index, own ->
+        (own.x - names[index].width / 2).coerceAtMost(inside.right - names[index].width).coerceAtLeast(inside.left)
     }
+    fun place(index: Int, side: NameSide) = Rect(Offset(lefts[index], side.top(dots[index].y, names[index].height, dot)), names[index])
+    // The sides of each name that are clear of the edges and the other dots, whatever the other names do.
+    val open = dots.indices.map { index ->
+        NameSide.entries.filter { side ->
+            val place = place(index, side)
+            place.top >= inside.top && place.bottom <= inside.bottom &&
+                dots.withIndex().none { (other, at) -> other != index && place.distanceTo(at) < dot / 2 }
+        }
+    }
+    fun free(sides: List<NameSide>): List<NameSide> {
+        val index = sides.size
+        return open[index].filter { side -> sides.withIndex().none { (other, taken) -> place(index, side).overlaps(place(other, taken)) } }
+    }
+    fun allFree(sides: List<NameSide>): List<NameSide>? =
+        if (sides.size == dots.size) sides else free(sides).firstNotNullOfOrNull { allFree(sides + it) }
+    val sides = allFree(emptyList()) ?: dots.fold(emptyList()) { sides, _ -> sides + (free(sides).firstOrNull() ?: NameSide.Below) }
+    return sides.zip(lefts)
 }
 
 private fun Rect.distanceTo(point: Offset): Float =

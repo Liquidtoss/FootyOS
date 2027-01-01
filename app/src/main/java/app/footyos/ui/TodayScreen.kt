@@ -257,7 +257,12 @@ private fun Foot(
         Numbers(state, today, onWeighIn, open, Modifier.padding(horizontal = Space.x8))
         Spacer(Modifier.height(Space.x8))
         IconChip("Drills on the field", toField, Modifier.align(Alignment.CenterHorizontally), plain = true) {
-            Row(Modifier.padding(horizontal = Space.x16), horizontalArrangement = Arrangement.spacedBy(Space.x8), verticalAlignment = Alignment.CenterVertically) {
+            Row(
+                // Fills the chip, whose own tint lets the field's lines through the words.
+                Modifier.background(LocalFootyColors.current.surface).defaultMinSize(minHeight = Space.x48).padding(horizontal = Space.x16),
+                horizontalArrangement = Arrangement.spacedBy(Space.x8),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
                 Text("Drills on the field")
                 Icon(Icons.Outlined.ExpandMore, contentDescription = null, modifier = Modifier.size(Space.x24))
             }
