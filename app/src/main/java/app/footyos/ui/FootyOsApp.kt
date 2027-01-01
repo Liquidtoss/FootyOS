@@ -3,9 +3,11 @@ package app.footyos.ui
 import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material.icons.Icons
@@ -32,6 +34,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -52,10 +55,11 @@ import app.footyos.ui.theme.TabBar
 import app.footyos.ui.theme.TabBarHeight
 import app.footyos.ui.theme.TabItem
 import java.time.LocalDate
+import kotlin.math.roundToInt
 
 /**
  * The frame around every screen: the page of the selected tab or the cover lying over it, and
- * the bottom bar in front. A cover and a page that has taken the whole screen have no bar.
+ * the bottom bar in front. A swipe sideways leads to the next tab, as a tap in the bar does. A cover and a page that has taken the whole screen have no bar.
  */
 @Composable
 fun FootyOsApp(link: Uri?, onLinkOpened: () -> Unit) {
@@ -84,9 +88,14 @@ fun FootyOsApp(link: Uri?, onLinkOpened: () -> Unit) {
     val pages = rememberSaveableStateHolder()
     // How often Today was asked for. Today alone is keyed by it, because what a page kept is only found again under the same keys.
     var todays by rememberSaveable { mutableIntStateOf(0) }
+    val swipe = rememberTabSwipe()
+    // What the page beside the one on show says about the whole screen and about unsaved things. It counts once that page is the one on show.
+    val wholeBeside = remember { mutableMapOf<Destination, Boolean>() }
+    val unsavedBeside = remember { mutableMapOf<Destination, Boolean>() }
 
-    /** Shows [next]. Today opens on its first screen, and only [back] leads to it as it was left. */
+    /** Shows [next]. Today opens on its first screen, and only [back] or a swipe leads to it as it was left. */
     fun go(next: NavState, back: Boolean = false) {
+        if (next.showing != nav.showing || next.resets != nav.resets) swipe.clear()
         if (next.showing == Destination.Today && !back) {
             pages.removeState(Destination.Today.name)
             todays++
@@ -154,38 +163,57 @@ fun FootyOsApp(link: Uri?, onLinkOpened: () -> Unit) {
     val messages = viewModel { Messages() }
     val barShown = nav.cover == null && !fullScreen
     val barSpace = if (barShown) TabBarHeight else 0.dp
-    // Today draws its pitch under the status bar and under the tabs, and keeps clear of both itself.
-    val edgeToEdge = nav.showing == Destination.Today
     CompositionLocalProvider(LocalContentColor provides colors.ink) {
         GlassHost(
             Modifier.fillMaxSize(),
             behind = {
                 // The ground is part of what the glass sees, so the bar never shows through to nothing.
-                val within = if (edgeToEdge) Modifier else Modifier.statusBarsPadding().navigationBarsPadding().padding(bottom = barSpace)
-                Column(Modifier.fillMaxSize().background(colors.ground).then(within)) {
-                    if (nav.cover != null) {
-                        IconChip(Icons.AutoMirrored.Filled.ArrowBack, "Back", ::back, Modifier.padding(horizontal = Space.x16, vertical = Space.x8))
-                    }
-                    key(nav.resets, if (nav.showing == Destination.Today) todays else 0) {
-                        pages.SaveableStateProvider(nav.showing.name) {
-                            Page(nav.showing, container, messages, gym.kind, fullScreen, matchId, weighIn,
-                                // Asked for by its name alone, the review is for today's match.
-                                open = { if (it == Destination.Match) openMatch(null) else move(nav.open(it)) },
-                                onMatch = ::openMatch,
-                                // Picked by hand, on the switch or with Today's button, it stays for the day.
-                                onGym = { gym = GymChoice(it, LocalDate.now()); move(nav.open(Destination.Training)) },
-                                onWeighIn = {
-                                    // Progress opens on its entry page this once, not where it was left.
-                                    weighIn = true
-                                    pages.removeState(Destination.Progress.name)
-                                    move(nav.open(Destination.Progress))
-                                },
-                                onWeighInOpened = { weighIn = false },
-                                onFullScreen = { fullScreen = it },
-                                onUnsaved = { unsaved = it },
-                                // Nothing is left to lose by then, so these two go without asking.
-                                onMatchSaved = { go(nav.open(Destination.Progress)) },
-                                onSessionDone = { go(nav.open(it)) })
+                Box(
+                    Modifier.fillMaxSize().background(colors.ground).swipesTabs(
+                        swipe,
+                        nav,
+                        // What would be lost by leaving is asked about first, which a page that is half gone can't do.
+                        enabled = barShown && !unsaved,
+                        next = { side -> nav.beside(side, trainPageOn(LocalDate.now().dayOfWeek)) },
+                        // The pages lie side by side, so Today is found as it was left, the way Back finds it.
+                        onTurn = {
+                            go(it, back = true)
+                            fullScreen = wholeBeside.remove(it.showing) == true
+                            unsaved = unsavedBeside.remove(it.showing) == true
+                        },
+                    ),
+                ) {
+                    val beside = swipe.beside
+                    for (at in listOfNotNull(nav, beside?.nav)) key(at.showing, at.resets, if (at.showing == Destination.Today) todays else 0) {
+                        // Today draws its pitch under the status bar and under the tabs, and keeps clear of both itself.
+                        val edgeToEdge = at.showing == Destination.Today
+                        val within = if (edgeToEdge) Modifier else Modifier.statusBarsPadding().navigationBarsPadding().padding(bottom = barSpace)
+                        val side = if (at === nav) 0 else beside?.side ?: 0
+                        val onShow = { nav.showing == at.showing }
+                        Column(Modifier.offset { IntOffset(swipe.offset.roundToInt() + side * swipe.width, 0) }.fillMaxSize().then(within)) {
+                            if (at.cover != null) {
+                                IconChip(Icons.AutoMirrored.Filled.ArrowBack, "Back", ::back, Modifier.padding(horizontal = Space.x16, vertical = Space.x8))
+                            }
+                            pages.SaveableStateProvider(at.showing.name) {
+                                Page(at.showing, container, messages, gym.after(nav, at, LocalDate.now()).kind, fullScreen && onShow(), matchId, weighIn,
+                                    // Asked for by its name alone, the review is for today's match.
+                                    open = { if (it == Destination.Match) openMatch(null) else move(nav.open(it)) },
+                                    onMatch = ::openMatch,
+                                    // Picked by hand, on the switch or with Today's button, it stays for the day.
+                                    onGym = { gym = GymChoice(it, LocalDate.now()); move(nav.open(Destination.Training)) },
+                                    onWeighIn = {
+                                        // Progress opens on its entry page this once, not where it was left.
+                                        weighIn = true
+                                        pages.removeState(Destination.Progress.name)
+                                        move(nav.open(Destination.Progress))
+                                    },
+                                    onWeighInOpened = { weighIn = false },
+                                    onFullScreen = { if (onShow()) fullScreen = it else wholeBeside[at.showing] = it },
+                                    onUnsaved = { if (onShow()) unsaved = it else unsavedBeside[at.showing] = it },
+                                    // Nothing is left to lose by then, so these two go without asking.
+                                    onMatchSaved = { go(nav.open(Destination.Progress)) },
+                                    onSessionDone = { go(nav.open(it)) })
+                            }
                         }
                     }
                 }

@@ -124,4 +124,27 @@ class NavStateTest {
             TrainKinds.map { firstSession(DayOfWeek.MONDAY, listOf(it)).day },
         )
     }
+
+    @Test fun theTabsLieSideBySideInTheOrderOfTheBar() {
+        fun row(side: Int, from: NavState) = generateSequence(from) { it.beside(side, Destination.Soccer) }.map { it.page }.toList()
+        val all = listOf(Destination.Today, Destination.Soccer, Destination.Nutrition, Destination.Progress)
+        assertEquals(all, row(1, NavState()))
+        assertEquals(all.reversed(), row(-1, NavState(page = Destination.Progress)))
+        // Both pages of Train have the same tabs beside them, and going on to one isn't a reset.
+        assertEquals(NavState(page = Destination.Nutrition, resets = 3), NavState(page = Destination.Training, resets = 3).beside(1, Destination.Soccer))
+    }
+
+    @Test fun nothingLiesBesideACover() {
+        assertEquals(null, NavState(page = Destination.Nutrition, cover = Destination.Match).beside(1, Destination.Soccer))
+    }
+
+    @Test fun aFlickTurnsToTheTabThatWayAndASlowPullToTheNearerOne() {
+        // The next tab is on the right, so a finger that moves left brings it.
+        assertEquals(true, turns(offset = -50f, velocity = -2000f, side = 1, width = 1000, flick = 1000f))
+        assertEquals(false, turns(offset = -900f, velocity = 2000f, side = 1, width = 1000, flick = 1000f))
+        assertEquals(false, turns(offset = -400f, velocity = -500f, side = 1, width = 1000, flick = 1000f))
+        assertEquals(true, turns(offset = -600f, velocity = 500f, side = 1, width = 1000, flick = 1000f))
+        assertEquals(true, turns(offset = 50f, velocity = 2000f, side = -1, width = 1000, flick = 1000f))
+        assertEquals(false, turns(offset = 400f, velocity = 0f, side = -1, width = 1000, flick = 1000f))
+    }
 }
