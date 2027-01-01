@@ -37,6 +37,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -62,6 +63,7 @@ import app.footyos.domain.Amount
 import app.footyos.domain.DayFood
 import app.footyos.domain.KeyMove
 import app.footyos.domain.SessionKind
+import app.footyos.domain.Skill
 import app.footyos.domain.TodayHero
 import app.footyos.domain.WeekPlan
 import app.footyos.ui.components.Load
@@ -84,8 +86,9 @@ import kotlinx.coroutines.launch
 /**
  * Today: two pages over one football field that runs from edge to edge. The first names the
  * day's session, with one button for it and a panel with the day in numbers above the tab bar.
- * Scrolling on to the second pulls the view back until the whole field shows. Today draws under
- * the status bar and under the bar of tabs, and keeps its words clear of both.
+ * Scrolling on to the second pulls the view back until the whole field shows, with the drills on
+ * it where they start. Today draws under the status bar and under the bar of tabs, and keeps its
+ * words clear of both.
  *
  * The main button leads where [sessionPage] says: through [onGym] to one of the two gym
  * sessions, and through [open] anywhere else. [open] also leads to Food and to the week.
@@ -121,6 +124,18 @@ internal fun TodayScreen(
     var first by remember { mutableStateOf(FieldView(top = 0f, metre = 0f)) }
     var whole by remember { mutableStateOf(FieldView(top = 0f, metre = 0f)) }
 
+    // The way the field lies on the screen now. Read it only while placing or drawing, because it changes with every frame of a scroll.
+    val seen = {
+        FieldViews.between(
+            first.copy(top = first.top - dayScroll.value),
+            whole.copy(top = whole.top - fieldScroll.value),
+            pager.share,
+        )
+    }
+    // Kept by name, so a name that is no longer known means none.
+    var choice by rememberSaveable { mutableStateOf<String?>(null) }
+    var openId by rememberSaveable { mutableStateOf<String?>(null) }
+
     val scope = rememberCoroutineScope()
     val toField: () -> Unit = { scope.launch { settling.to(FIELD) } }
     val toDay: () -> Unit = { scope.launch { settling.to(DAY) } }
@@ -138,13 +153,7 @@ internal fun TodayScreen(
             lit = true,
             // The pages cover it for a screen reader, so the first of them says what it shows.
             Modifier.fillMaxSize().clearAndSetSemantics { },
-            view = {
-                FieldViews.between(
-                    first.copy(top = first.top - dayScroll.value),
-                    whole.copy(top = whole.top - fieldScroll.value),
-                    pager.share,
-                )
-            },
+            view = seen,
             // The run belongs to the first screen and is gone halfway to the other.
             runAlpha = { (1f - 2 * pager.share).coerceAtLeast(0f) },
         )
@@ -166,7 +175,17 @@ internal fun TodayScreen(
                     foot = { Foot(hero.button, onButton, state, date.dayOfWeek, onWeighIn, open, toField) },
                 )
             } else {
-                FieldPage(fieldScroll, onBack = toDay, onField = { whole = it })
+                FieldPage(
+                    fieldScroll,
+                    share = { pager.share },
+                    view = seen,
+                    choice = Skill.entries.find { it.name == choice },
+                    today = hero.run,
+                    onChoice = { choice = it?.name },
+                    onOpen = { openId = it.id },
+                    onBack = toDay,
+                    onField = { whole = it },
+                )
             }
         }
     }
