@@ -1,6 +1,6 @@
 # Checks of the redesign on a device
 
-Run on 31 December 2026 at commit 7d29dd6, debug build, on an Android 16 (API 36) emulator with 2 cores and 4 GB of memory, animations switched off. An emulator is slower than a phone, so the times compare the two builds and say little about a real device.
+Run on 1 January 2027 at commit d1b8f44, debug build, on an Android 16 (API 36) emulator with 2 cores and 4 GB of memory, animations switched off. An emulator is slower than a phone, so the times compare the two builds and say little about a real device.
 
 ## On-device tests
 
@@ -54,7 +54,7 @@ Not run: `MovementClipsTest.everyAngleOfTheCutInsidePlaysAndKeepsTheWing` skips 
 
 ## Speed
 
-Cold start by link, `am start -W`, five times each, app stopped in between. "Before" is the commit this work started from (cc3b5a1), built and measured in the same run on the same emulator. "After" was measured at 1bff31c, one commit earlier than the tests, which differs only in a test.
+Cold start by link, `am start -W`, five times each, app stopped in between. "Before" is the commit this work started from (cc3b5a1), built and measured in the same run on the same emulator. The speed was measured on 31 December 2026 with "After" at 1bff31c. The commits since then changed a few screens and no start-up code, and the speed was not measured again.
 
 | | Before | After |
 | --- | --- | --- |
@@ -63,7 +63,13 @@ Cold start by link, `am start -W`, five times each, app stopped in between. "Bef
 
 Neither is slower than before by more than the runs differ among themselves.
 
+## Used by hand
+
+On 31 December 2026 the build at 323303f was installed fresh on the same emulator and used for 13 minutes: the four tabs, a guided session with sets, rest and finish, leaving halfway, a typed meal, going over on calories, a weigh-in, a match review, reminders on and off, wrong input, and closing and reopening. All of it worked. The small problems it showed were fixed in the two commits after it.
+
 ## Not checked on a device
+
+- The meal photo flow, a reminder arriving, rest and match days, and "Add to calendar".
 
 - Blur behind the glass chips over a playing clip. Those chips use a plain tint.
 - Android 8 to 15. Glass is drawn solid below Android 12, by code, and was not looked at there.
