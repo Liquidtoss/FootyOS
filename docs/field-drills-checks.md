@@ -15,7 +15,7 @@ gradle :app:connectedDebugAndroidTest
 
 - The suite empties the app's stored data. What else it needs is in the [README](../README.md#tests).
 - One class alone: add `-Pandroid.testInstrumentationRunnerArguments.class=app.footyos.ui.FieldTest`.
-- It passes with and without the private clips. Without them `MovementClipsTest.everyAngleOfTheCutInsidePlaysAndKeepsTheWing` skips itself, and the Cruyff turn, the far-post finish and the first touch away are expected to have no clip. See [movement clips](movement-clips.md).
+- It passes with and without the private clips. Without them no drill is expected to have a clip, and the tests of the cut inside skip themselves. See [movement clips](movement-clips.md).
 
 ## Pictures
 

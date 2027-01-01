@@ -32,7 +32,7 @@ gradle test
 gradle :app:assembleDebug
 ```
 
-The GitHub Actions workflow uploads a debug APK artifact after successful builds.
+The GitHub Actions workflow uploads a debug APK artifact after successful builds. Each of those has a key of its own, so it never updates an app that is already on a phone. `tools/demo.sh` builds one that does.
 
 ## Tests
 

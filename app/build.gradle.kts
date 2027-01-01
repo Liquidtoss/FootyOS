@@ -11,8 +11,10 @@ android {
         applicationId = "app.footyos"
         minSdk = 26
         targetSdk = 36
-        versionCode = 1
-        versionName = "0.1.0"
+        // tools/demo.sh gives each demo a higher number, so that it updates the one before it.
+        val demo = providers.gradleProperty("demoVersion").orNull
+        versionCode = demo?.toInt() ?: 1
+        versionName = if (demo == null) "0.1.0" else "0.1.0-demo.$demo"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 

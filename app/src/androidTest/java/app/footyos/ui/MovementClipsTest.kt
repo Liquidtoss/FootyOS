@@ -25,11 +25,11 @@ import org.junit.Test
 /** Plays every bundled clip, checks that the picture moves, and photographs it for review. */
 class MovementClipsTest {
     @get:Rule val compose = createComposeRule()
-    private val shown = mutableStateOf(Demo.stopStart)
+    private val shown = mutableStateOf(Demo.of(ExerciseCatalog.exercises.first()))
 
     @Test fun everyClipPlaysOffline() {
         show()
-        for (demo in ExerciseCatalog.exercises.map(Demo::of) + listOfNotNull(Demo.stopStart, Demo.bodyFeint, Demo.cutInside, Demo.cruyffTurn, Demo.finish, Demo.firstTouch)) {
+        for (demo in ExerciseCatalog.exercises.map(Demo::of) + Demo.moves) {
             open(demo)
             compose.onNodeWithText("Retry demo").assertDoesNotExist()
             assertTrue("${demo.name} should move", moves(demo))
@@ -59,9 +59,9 @@ class MovementClipsTest {
     }
 
     @Test fun everyAngleOfTheCutInsidePlaysAndKeepsTheWing() {
+        val cutInside = cutInside()
         show()
-        open(Demo.cutInside)
-        assumeTrue("built without the private clips", compose.onAllNodesWithText("Front 2").fetchSemanticsNodes().isNotEmpty())
+        open(cutInside)
         compose.onNodeWithText("Right wing").performClick()
         for (angle in listOf("Front 2", "Front 3", "Behind", "Front")) {
             compose.onNodeWithText(angle).performClick()
@@ -69,24 +69,30 @@ class MovementClipsTest {
             settle("cut_inside_$angle")
             compose.onNodeWithText("Retry demo").assertDoesNotExist()
             compose.onNodeWithText("Right wing").assertIsSelected()
-            assertTrue("$angle should move", moves(Demo.cutInside))
+            assertTrue("$angle should move", moves(cutInside))
         }
     }
 
     @Test fun wingsMirrorThePicture() {
+        val cutInside = cutInside()
         show()
-        open(Demo.cutInside)
+        open(cutInside)
         compose.onNodeWithText("Pause demo").performClick()
         compose.waitForIdle()
         SystemClock.sleep(500)
-        val left = picture(Demo.cutInside)
+        val left = picture(cutInside)
         compose.onNodeWithText("Right wing").performClick()
         compose.waitForIdle()
         SystemClock.sleep(500)
-        val right = picture(Demo.cutInside)
+        val right = picture(cutInside)
         val flipped = Bitmap.createBitmap(right, 0, 0, right.width, right.height, android.graphics.Matrix().apply { setScale(-1f, 1f) }, false)
         assertTrue("the wings must differ", difference(left, right) > 200)
         assertTrue("the right wing must be the left one mirrored", difference(left, flipped) < difference(left, right) / 4)
+    }
+
+    private fun cutInside(): Demo {
+        assumeTrue("built without the private clips", Demo.cutInside != null)
+        return checkNotNull(Demo.cutInside)
     }
 
     private fun show() = compose.setContent { FootyOsTheme { DemoPlayer(shown.value) } }

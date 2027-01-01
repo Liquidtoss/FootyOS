@@ -37,6 +37,7 @@ import app.footyos.data.local.WeightEntity
 import app.footyos.data.local.WorkoutEntryEntity
 import app.footyos.domain.ExerciseCatalog
 import app.footyos.domain.drillPlan
+import app.footyos.ui.components.Demo
 import app.footyos.ui.theme.FootyOsTheme
 import com.google.android.apps.common.testing.accessibility.framework.AccessibilityCheckResult.AccessibilityCheckResultType
 import com.google.android.apps.common.testing.accessibility.framework.AccessibilityViewCheckResult
@@ -168,10 +169,13 @@ class LooksTest {
         compose.openTab("Ball")
         compose.awaitText("Winger session")
         check("Train, ball session")
-        compose.tap(described("Play Cut inside"))
-        compose.awaitNode(isDialog())
-        check("A move of the ball session")
-        closeDialogs()
+        // A build without the private clips has nothing to play here.
+        if (Demo.cutInside != null) {
+            compose.tap(described("Play Cut inside"))
+            compose.awaitNode(isDialog())
+            check("A move of the ball session")
+            closeDialogs()
+        }
 
         compose.openTab("Upper")
         compose.awaitText("Upper body")

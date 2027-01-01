@@ -40,6 +40,7 @@ import app.footyos.data.local.WorkoutEntryEntity
 import app.footyos.domain.ExerciseCatalog
 import app.footyos.domain.FieldDrills
 import app.footyos.domain.drillPlan
+import app.footyos.ui.components.Demo
 import app.footyos.ui.theme.FootyOsTheme
 import java.time.LocalDate
 import kotlin.math.abs
@@ -48,6 +49,7 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeTrue
 import org.junit.Rule
 import org.junit.Test
 
@@ -287,7 +289,7 @@ class FieldTest {
         for (words in ELEVEN) {
             val name = words.substringBefore(',')
             val clip = clipOf(FieldDrills.all.single { it.name == name })
-            if (words !in SOMETIMES_WITH_CLIP) assertEquals("a clip of $words", words in ALWAYS_WITH_CLIP, clip != null)
+            assertEquals("a clip of $words", words in WITH_CLIP && Demo.moves.isNotEmpty(), clip != null)
             open(words)
             assertEquals("a button to the clip of $words", clip != null, compose.shows(button("Watch the move")))
             if (clip != null) {
@@ -368,10 +370,11 @@ class FieldTest {
     }
 
     @Test fun turningThePhoneKeepsTheClipOpen() {
+        assumeTrue("built without the private clips", Demo.cutInside != null)
+        val clip = checkNotNull(Demo.cutInside).name
         compose.openField()
         open(CUT_INSIDE)
         compose.tap("Show on the right side")
-        val clip = checkNotNull(clipOf(FieldDrills.all.single { it.id == "cut_inside" })).name
         watch(clip)
 
         turn(Configuration.ORIENTATION_LANDSCAPE, ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE)
@@ -643,10 +646,12 @@ class FieldTest {
         const val FIRST_TOUCH = "First touch away, receive, left side"
 
         val SHOOT = listOf(CUT_INSIDE, BOX_EDGE, FAR_POST)
-        val ALWAYS_WITH_CLIP = listOf(CUT_INSIDE, "Body feint, dribble, left side", "Stop and go, dribble, left side")
 
-        /** These have a clip in some builds only. */
-        val SOMETIMES_WITH_CLIP = listOf(CRUYFF_TURN, FAR_POST, FIRST_TOUCH)
+        /** The drills that have a clip in a build with the private clips. Without those none has. */
+        val WITH_CLIP = listOf(
+            CUT_INSIDE, "Body feint, dribble, left side", "Stop and go, dribble, left side", CRUYFF_TURN,
+            FAR_POST, "Cross, pass, right side", FIRST_TOUCH,
+        )
 
         /** Every drill, as a screen reader names its dot. */
         val ELEVEN = SHOOT + listOf(

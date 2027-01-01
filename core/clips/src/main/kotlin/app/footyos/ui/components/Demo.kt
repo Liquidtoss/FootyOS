@@ -25,24 +25,29 @@ class Demo private constructor(
     internal val clips: List<Int> get() = if (angles.isEmpty()) listOf(clip) else angles.map { it.clip }
 
     companion object {
-        val bodyFeint = Demo(
-            "Body feint, outside burst", R.raw.body_feint_burst,
-            "Step over the ball and drop your weight to one side. Push it the other way with the outside of your foot, then burst.",
-            hasWings = true,
-        )
-        val cutInside = Demo(
-            "Show outside, cut inside", CUT_INSIDE_CLIP,
-            "Take the ball outside to sell it. Cut it inside, across the front of your body, with the inside of your outside foot. Then accelerate.",
-            hasWings = true,
-            angles = CUT_INSIDE_ANGLES,
-        )
-        val stopStart = Demo(
-            "Stop, start, explode", STOP_AND_GO_CLIP,
-            "Stop the ball dead with your sole and hold for a moment. Then push it past your player and explode after it.",
-            hasWings = true,
-        )
-
-        /** Null in a build without the private clips, because there is no public clip of it. */
+        // The moves on the pitch. Each is null in a build without the private clips, because there is no public clip of it.
+        val bodyFeint: Demo? = BODY_FEINT_CLIP?.let {
+            Demo(
+                "Body feint, outside burst", it,
+                "Step to one side and drop your weight over that foot. Push the ball the other way with the outside of your other foot, then burst.",
+                hasWings = true,
+            )
+        }
+        val cutInside: Demo? = CUT_INSIDE_ANGLES.firstOrNull()?.let {
+            Demo(
+                "Show outside, cut inside", it.clip,
+                "Take the ball outside to sell it. Cut it inside, across the front of your body, with the inside of your outside foot. Then accelerate.",
+                hasWings = true,
+                angles = CUT_INSIDE_ANGLES,
+            )
+        }
+        val stopStart: Demo? = STOP_AND_GO_CLIP?.let {
+            Demo(
+                "Stop, start, explode", it,
+                "Stop the ball dead with your sole and hold for a moment. Then push it past your player and explode after it.",
+                hasWings = true,
+            )
+        }
         val cruyffTurn: Demo? = CRUYFF_TURN_CLIP?.let {
             Demo(
                 "Cruyff turn", it,
@@ -50,12 +55,17 @@ class Demo private constructor(
                 hasWings = true,
             )
         }
-
-        /** Null in a build without the private clips, like the [firstTouch]. */
         val finish: Demo? = FINISH_CLIP?.let {
             Demo(
                 "Finish across the goal", it,
                 "Push the ball a little ahead and to the side. Plant your other foot beside it, then strike it low across the goal and follow through.",
+                hasWings = true,
+            )
+        }
+        val cross: Demo? = CROSS_CLIP?.let {
+            Demo(
+                "Cross", it,
+                "Look up, then plant your other foot beside the ball. Strike it with the inside of your outside foot and follow through.",
                 hasWings = true,
             )
         }
@@ -67,6 +77,9 @@ class Demo private constructor(
                 filmedLeft = true,
             )
         }
+
+        /** Every move on the pitch that this build has a clip of. */
+        val moves: List<Demo> = listOfNotNull(bodyFeint, cutInside, stopStart, cruyffTurn, finish, cross, firstTouch)
 
         private const val OTHER_SIDE = "One side shown • repeat on the other side"
         private const val OWN_PACE = "Move at your own pace"
