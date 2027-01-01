@@ -2,6 +2,9 @@ package app.footyos.ui
 
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.draggable
+import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -103,7 +106,8 @@ internal fun OpenDrill(
                 )
             },
         ),
-        Modifier.fillMaxSize().pointerInput(Unit) { },
+        // A swipe sideways stays in here too: it leads to the next tab only while no drill is open.
+        Modifier.fillMaxSize().pointerInput(Unit) { }.draggable(rememberDraggableState { }, Orientation.Horizontal),
     ) { (starts, usefuls, panels), constraints ->
         val width = constraints.maxWidth
         val height = constraints.maxHeight

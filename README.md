@@ -51,7 +51,7 @@ gradle :app:connectedDebugAndroidTest
 
 ## Screens
 
-The app has four tabs in a bar at the bottom.
+The app has four tabs in a bar at the bottom. A tap in the bar or a swipe left or right leads from one to the next.
 
 - **Today** shows the day's session with one button that opens it, what is left to eat, the week with today marked, and the newest weight. A button on it opens **Your week**: the seven days of the plan, a reminder switch for each, and "Add to calendar". A swipe up, or "Drills on the field", pulls the view back to the whole soccer field, with eleven drills standing where they start. They can be narrowed to Shoot, Dribble, Pass or Receive. A tap on one shows its run, where it is useful and how it is done, on either side of the field where it has two, and with a clip where the build has one.
 - **Train** has a switch for its three pages: Ball, Power and Upper. It opens on the session that comes next. Ball is the winger session with a clip for each move, and "Log a match". Power and Upper are the gym sessions, as a list with "Start guided" and "Just log". The guided player takes the whole screen and ends on a finish page. See [the gym sessions](docs/training-guided.md) and [movement clips](docs/movement-clips.md).
