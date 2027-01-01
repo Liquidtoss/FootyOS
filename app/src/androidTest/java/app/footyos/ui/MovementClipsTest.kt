@@ -29,7 +29,7 @@ class MovementClipsTest {
 
     @Test fun everyClipPlaysOffline() {
         show()
-        for (demo in ExerciseCatalog.exercises.map(Demo::of) + listOf(Demo.stopStart, Demo.bodyFeint, Demo.cutInside)) {
+        for (demo in ExerciseCatalog.exercises.map(Demo::of) + listOfNotNull(Demo.stopStart, Demo.bodyFeint, Demo.cutInside, Demo.cruyffTurn)) {
             open(demo)
             compose.onNodeWithText("Retry demo").assertDoesNotExist()
             assertTrue("${demo.name} should move", moves(demo))

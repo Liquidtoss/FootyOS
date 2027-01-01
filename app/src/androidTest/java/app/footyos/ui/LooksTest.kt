@@ -9,11 +9,13 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
@@ -22,6 +24,7 @@ import androidx.compose.ui.test.isEnabled
 import androidx.compose.ui.test.junit4.accessibility.disableAccessibilityChecks
 import androidx.compose.ui.test.junit4.accessibility.enableAccessibilityChecks
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performSemanticsAction
@@ -55,8 +58,9 @@ import org.junit.Test
  * of it.
  *
  * The app is drawn by its own theme and shell in a bare activity, so the test can hand the
- * theme the colors to use. The checks need Android 14. The meal photo page isn't walked: it
- * only opens with a photo from the camera or the gallery.
+ * theme the colors to use. The screens of Today are photographed as well. The checks need
+ * Android 14. The meal photo page isn't walked: it only opens with a photo from the camera or
+ * the gallery.
  */
 @SdkSuppress(minSdkVersion = 34)
 class LooksTest {
@@ -64,6 +68,7 @@ class LooksTest {
     @get:Rule(order = 1) val compose = createAndroidComposeRule<ComponentActivity>()
 
     private var dark by mutableStateOf(false)
+    private var small by mutableStateOf(false)
     private var colors = "light"
     private var screen = ""
 
@@ -72,6 +77,9 @@ class LooksTest {
 
     /** The parts of the screen that scroll up and down, and the band the bottom bar lies in, when a check starts. */
     private var scrolling = emptyList<Rect>()
+
+    /** The rows that scroll sideways. */
+    private var sideways = emptyList<Rect>()
     private var bar: Rect? = null
 
     private val validator = AccessibilityValidator()
@@ -87,8 +95,10 @@ class LooksTest {
         }
         compose.setContent {
             FootyOsTheme(dark = dark) {
-                // Each pass starts the app over, on Today.
-                key(dark) { FootyOsApp(link = null, onLinkOpened = {}) }
+                // Each pass starts the app over, on Today, and so does going to the small screen.
+                key(dark, small) {
+                    AsOnPhone(if (small) SMALL_PHONE else null, if (small) 2f else LocalDensity.current.fontScale) { FootyOsApp(link = null, onLinkOpened = {}) }
+                }
             }
         }
         for (pass in listOf(false, true)) {
@@ -96,6 +106,9 @@ class LooksTest {
             seed()
             compose.runOnUiThread { dark = pass }
             walk()
+            compose.runOnUiThread { small = true }
+            photographSmallScreen()
+            compose.runOnUiThread { small = false }
         }
         assertTrue("${found.size} findings:\n" + found.values.joinToString("\n"), found.isEmpty())
     }
@@ -126,8 +139,24 @@ class LooksTest {
     // Every tap goes through tap(), which brings its button back into view first: check() leaves
     // a page scrolled to its end, and a tap on a button that has left the screen hits nothing.
     private fun walk() {
-        compose.awaitText(ON_TODAY)
+        compose.awaitNumbers()
+        compose.capture("first-$colors")
         check("Today")
+        compose.openField()
+        compose.capture("field-$colors")
+        check("The field")
+        // The row of choices can run off the side, so its end is measured by itself.
+        compose.onNode(button("Receive")).reach()
+        check("The field, its last choices")
+        compose.tap("Shoot")
+        compose.capture("shoot-$colors")
+        compose.bringDrill(FAR_POST).performClick()
+        compose.awaitText("Useful here")
+        compose.capture("drill-$colors")
+        check("An open drill")
+        compose.tap(described("Close"))
+        compose.tap(described("Back to today"))
+        compose.onNodeWithText(ON_TODAY).assertIsDisplayed()
         compose.tap(described("Your week"))
         compose.awaitText("Add to calendar")
         check("Your week")
@@ -225,25 +254,42 @@ class LooksTest {
         compose.awaitText("Add a weigh-in")
     }
 
+    /** The first screen, the field and an open drill at 360 by 640 dp with text at 200 %, for a person to look at. */
+    private fun photographSmallScreen() {
+        compose.awaitNumbers()
+        compose.capture("small-first-$colors")
+        compose.openField()
+        compose.capture("small-field-$colors")
+        compose.bringDrill(FAR_POST).performClick()
+        compose.awaitText("Useful here")
+        compose.capture("small-drill-$colors")
+    }
+
     /** Measures the screen as it stands, then each further part of whatever scrolls in front. */
     private fun check(name: String) {
         screen = name
         measure()
-        val scroller = if (compose.shows(isDialog())) scrollsVertically and hasAnyAncestor(isDialog()) else scrollsVertically
+        val scroller = if (compose.shows(isDialog())) scrollsUpAndDown() and hasAnyAncestor(isDialog()) else scrollsUpAndDown()
         repeat(MOST_STEPS) {
             val nodes = compose.onAllNodes(scroller).fetchSemanticsNodes()
-            val index = nodes.indexOfFirst { node -> node.config[SemanticsProperties.VerticalScrollAxisRange].let { it.value() < it.maxValue() - 1f } }
+            // The pages of Today are all there at once. One that is off the screen has no visible part.
+            val index = nodes.indexOfFirst { !onScreen(it).isEmpty && left(it) > 1f }
             if (index < 0) return
-            // Half of what is in view at a time, so everything stands whole in at least one of the steps.
-            val step = nodes[index].size.height / 2f
+            // Half of what is in view at a time, so everything stands whole in at least one of the steps. Never
+            // more than there is, because a page of Today hands the rest on and the next page comes.
+            val step = minOf(nodes[index].size.height / 2f, left(nodes[index]))
             compose.onAllNodes(scroller)[index].performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, step) }
             measure()
         }
     }
 
+    /** How far [node] can still scroll down. */
+    private fun left(node: SemanticsNode): Float = node.config[SemanticsProperties.VerticalScrollAxisRange].let { it.maxValue() - it.value() }
+
     private fun measure() {
         compose.waitForIdle()
-        scrolling = compose.onAllNodes(scrollsVertically).fetchSemanticsNodes().map(::onScreen)
+        scrolling = compose.onAllNodes(scrollsUpAndDown()).fetchSemanticsNodes().map(::onScreen)
+        sideways = compose.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.HorizontalScrollAxisRange)).fetchSemanticsNodes().map(::onScreen)
         bar = compose.onAllNodes(tab("Today")).fetchSemanticsNodes().firstOrNull()?.let(::onScreen)?.let { Rect(0, it.top, Int.MAX_VALUE, Int.MAX_VALUE) }
         // While switched on, the checks would also run with every tap the test makes, under the wrong name.
         compose.enableAccessibilityChecks(validator)
@@ -282,6 +328,7 @@ class LooksTest {
     private fun cutOff(place: Rect, says: String): Boolean {
         val band = bar
         if (band != null && place.bottom > band.top && says !in BAR_TABS) return true
+        if (sideways.any { part -> Rect.intersects(part, place) && (place.left <= part.left + 1 || place.right >= part.right - 1) && place.width() < part.width() }) return true
         return scrolling.any { part -> Rect.intersects(part, place) && (place.top <= part.top + 1 || place.bottom >= part.bottom - 1) && place.height() < part.height() }
     }
 
@@ -303,6 +350,7 @@ class LooksTest {
 
     private companion object {
         const val MOST_STEPS = 8
+        const val FAR_POST = "Far-post finish, shoot, right side"
         val BAR_TABS = setOf("Today", "Train", "Food", "Progress")
 
         /** The contrast check's ways of saying it had no picture to measure in, or found only one color where the text is. */
@@ -311,6 +359,5 @@ class LooksTest {
             TextContrastCheck.RESULT_ID_SCREENCAPTURE_DATA_HIDDEN,
             TextContrastCheck.RESULT_ID_SCREENCAPTURE_UNIFORM_COLOR,
         )
-        val scrollsVertically = SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange)
     }
 }

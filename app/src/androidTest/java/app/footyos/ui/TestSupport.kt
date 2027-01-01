@@ -9,19 +9,37 @@ import android.graphics.Rect
 import android.net.Uri
 import android.os.ParcelFileDescriptor
 import android.os.SystemClock
+import android.provider.Settings
 import android.view.accessibility.AccessibilityNodeInfo
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.size
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.ScrollAxisRange
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteraction
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isEnabled
 import androidx.compose.ui.test.junit4.AndroidComposeTestRule
 import androidx.compose.ui.test.junit4.ComposeTestRule
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.DpSize
+import androidx.compose.ui.unit.dp
 import androidx.room.Room
 import androidx.test.ext.junit.rules.ActivityScenarioRule
 import androidx.test.platform.app.InstrumentationRegistry
@@ -31,6 +49,7 @@ import app.footyos.data.AppContainer
 import app.footyos.data.TrainingRepository
 import app.footyos.data.local.FootyDatabase
 import java.time.DayOfWeek
+import java.util.concurrent.TimeoutException
 import kotlin.math.abs
 import kotlinx.coroutines.runBlocking
 import org.junit.rules.ExternalResource
@@ -90,6 +109,39 @@ class OwnStorage : ExternalResource() {
     }
 
     override fun after() = database.close()
+}
+
+/**
+ * Sets how long the phone's animations last, as a multiple of normal, to [start] before the app
+ * is opened and later to whatever a test [set]s. The phone gets its own setting back afterwards.
+ * The app's theme reads it when it is first drawn.
+ */
+class AnimatorScale(private val start: Float) : ExternalResource() {
+    private var phones = "null"
+
+    override fun before() {
+        phones = shell("settings get global $SETTING").trim()
+        try {
+            set(start)
+        } catch (failed: Throwable) {
+            // A rule that fails here isn't asked to clean up.
+            after()
+            throw failed
+        }
+    }
+
+    fun set(scale: Float) {
+        shell("settings put global $SETTING $scale")
+        waitFor("the phone's animations to be at $scale") { Settings.Global.getFloat(appContext.contentResolver, SETTING, 1f) == scale }
+    }
+
+    override fun after() {
+        if (phones.toFloatOrNull() == null) shell("settings delete global $SETTING") else shell("settings put global $SETTING $phones")
+    }
+
+    private companion object {
+        const val SETTING = Settings.Global.ANIMATOR_DURATION_SCALE
+    }
 }
 
 /** Waits until [condition] holds, looking again every few milliseconds. For what Compose's own waiting can't see. */
@@ -174,6 +226,25 @@ internal fun ComposeTestRule.tapUntil(text: String, timeout: Long = WAIT_MS, don
     }
 }
 
+/**
+ * A page, a list or a panel that scrolls up and down right now. The pager of Today turns whole
+ * pages and isn't one, and neither is a page that is locked behind an open drill.
+ */
+internal fun scrollsUpAndDown(): SemanticsMatcher = SemanticsMatcher("scrolls up and down") {
+    SemanticsProperties.VerticalScrollAxisRange in it.config && SemanticsActions.ScrollBy in it.config && SemanticsActions.PageDown !in it.config
+}
+
+/**
+ * Scrolls the page around the node that matches [holding] by the pixels that [by] answers for
+ * where it stands, and never past its ends, because the rest would turn the pages of Today.
+ */
+internal fun ComposeTestRule.scrollPage(holding: SemanticsMatcher, by: (ScrollAxisRange) -> Float) {
+    val page = onNode(scrollsUpAndDown() and hasAnyDescendant(holding))
+    val range = page.fetchSemanticsNode().config[SemanticsProperties.VerticalScrollAxisRange]
+    val distance = by(range).coerceIn(-range.value(), range.maxValue() - range.value())
+    if (distance != 0f) page.performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, distance) }
+}
+
 /** Sends the running app the link footyos://open/[page], the way a reminder or the calendar does. */
 internal fun AppRule.follow(page: String) {
     val link = Intent(Intent.ACTION_VIEW, Uri.parse("footyos://open/$page"))
@@ -185,7 +256,75 @@ internal fun AppRule.follow(page: String) {
     }
 }
 
+// ---- Today and its field ----
+
+/** The title of the page with the whole field. */
+internal const val ON_FIELD = "Train by position"
+
+/** The smallest phone the app is made for. */
+internal val SMALL_PHONE = DpSize(360.dp, 640.dp)
+
+/**
+ * Shows [content] the way a phone of this [size] does, or this phone without one, set to this
+ * size of [text]. Only what is in here is changed, so there is nothing to put back.
+ */
+@Composable
+internal fun AsOnPhone(size: DpSize?, text: Float, content: @Composable () -> Unit) {
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val density = if (size == null) LocalDensity.current.density else minOf(constraints.maxWidth / size.width.value, constraints.maxHeight / size.height.value)
+        CompositionLocalProvider(LocalDensity provides Density(density, text)) {
+            Box(if (size == null) Modifier.fillMaxSize() else Modifier.size(size)) { content() }
+        }
+    }
+}
+
+/** Waits for the numbers on Today. They can make its first page longer, so a test that scrolls needs them there. */
+internal fun ComposeTestRule.awaitNumbers() = awaitNode(hasContentDescription("g protein", substring = true))
+
+/** Scrolls Today's first page to its end, where the button to the field stands clear of the tabs. */
+internal fun ComposeTestRule.toEndOfFirstPage() {
+    awaitNumbers()
+    scrollPage(hasText(ON_TODAY)) { it.maxValue() }
+}
+
+/** From Today's first page to the whole field, by the button. */
+internal fun ComposeTestRule.openField() {
+    toEndOfFirstPage()
+    onNode(described("Drills on the field")).performClick()
+    onNodeWithText(ON_FIELD).assertIsDisplayed()
+}
+
+/** The top edge of the bar of tabs, in pixels from the top of the screen. */
+internal fun ComposeTestRule.barTop(): Float = onNode(tab("Today")).fetchSemanticsNode().boundsInRoot.top
+
+/**
+ * The drill that a screen reader names [words], scrolled as near to the middle of the field
+ * page as it goes. [reach] would leave it at the bottom edge of the screen, under the tabs.
+ */
+internal fun ComposeTestRule.bringDrill(words: String): SemanticsNodeInteraction {
+    val drill = onNode(described(words))
+    val middle = drill.fetchSemanticsNode().let { it.positionInRoot.y + it.size.height / 2f }
+    val bar = barTop()
+    scrollPage(hasText(ON_FIELD)) { middle - bar / 2 }
+    return drill
+}
+
 // ---- The screen as the phone shows it ----
+
+/**
+ * Saves a picture of the screen for a person to look at afterwards, as
+ * /data/local/tmp/footyos-[name].png. That folder stays when the app is removed after the tests.
+ */
+internal fun ComposeTestRule.capture(name: String) {
+    waitForIdle()
+    // Compose being idle doesn't cover a dialog's window still moving in, so wait until the screen has stopped reporting changes.
+    try {
+        instrumentation.uiAutomation.waitForIdle(300, 3_000)
+    } catch (_: TimeoutException) {
+        // A countdown or a clip keeps reporting. The picture is taken anyway.
+    }
+    shell("screencap -p /data/local/tmp/footyos-$name.png")
+}
 
 /**
  * What is on the phone's screen, read and tapped the way a screen reader does it. For tests

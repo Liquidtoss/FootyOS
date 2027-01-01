@@ -1,7 +1,5 @@
 package app.footyos.ui
 
-import android.graphics.Bitmap
-import android.os.ParcelFileDescriptor
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
@@ -13,8 +11,6 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import app.footyos.MainActivity
-import java.io.File
-import java.util.concurrent.TimeoutException
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -64,25 +60,25 @@ class NavigationSmokeTest {
     @Test fun mainScreensAndFormRemainReachable() {
         compose.awaitText(ON_TODAY)
         compose.onNodeWithText(ON_TODAY).reach().assertIsDisplayed()
-        capture("today")
+        compose.capture("today")
 
         compose.openTab("Food")
         compose.awaitText("Photograph a meal")
         compose.onNodeWithText("No meals yet today").reach().assertIsDisplayed()
-        capture("nutrition")
+        compose.capture("nutrition")
 
         compose.openTab("Train")
         // Which session Train opens on depends on the day, so pick one.
         compose.openTab("Upper")
         compose.awaitText("Upper body")
         compose.awaitNode(button("Start guided") and isEnabled())
-        capture("training")
+        compose.capture("training")
 
         // How an exercise is done, from its row in the list.
         compose.tap("Kettlebell floor press")
         compose.awaitText("Form cues")
         compose.onNodeWithText("Form cues").assertIsDisplayed()
-        capture("form")
+        compose.capture("form")
         compose.onNodeWithText("Close").performClick()
 
         // The guided player takes the whole screen, and gives it back when it is left.
@@ -90,10 +86,10 @@ class NavigationSmokeTest {
         compose.awaitNode(described("Close the exercise"))
         compose.onNodeWithText("Exercise 1 of 7").assertIsDisplayed()
         compose.onAllNodes(isTab()).assertCountEquals(0)
-        capture("guided")
+        compose.capture("guided")
         compose.onNode(described("Close the exercise")).performClick()
         compose.awaitText("Leave this exercise?")
-        capture("guided-leave")
+        compose.capture("guided-leave")
         compose.onNodeWithText("Leave without saving").performClick()
         compose.awaitText("Start guided")
 
@@ -101,45 +97,27 @@ class NavigationSmokeTest {
         compose.awaitNode(button("Just log") and isEnabled())
         compose.tap("Just log")
         compose.awaitText("Save, next 1-arm kettlebell row")
-        capture("log")
+        compose.capture("log")
         compose.onNode(described("Back to the exercises")).performClick()
         compose.awaitText("Start guided")
 
         compose.openTab("Ball")
         compose.awaitText("Winger session")
         compose.onNodeWithText("Winger session").assertIsDisplayed()
-        capture("soccer")
+        compose.capture("soccer")
 
         compose.openTab("Progress")
         compose.awaitText("Add a weigh-in")
         compose.onNodeWithText("No weigh-ins yet").reach().assertIsDisplayed()
-        capture("progress")
+        compose.capture("progress")
 
         compose.openTab("Today")
         compose.awaitText(ON_TODAY)
         compose.onNode(described("Your week")).performClick()
         compose.awaitText("Your week")
         compose.onNodeWithText("Your week").assertIsDisplayed()
-        capture("schedule")
+        compose.capture("schedule")
         compose.onNode(described("Back")).performClick()
         compose.awaitText(ON_TODAY)
-    }
-
-    /** Saves a picture of the screen for a person to look at afterwards. */
-    private fun capture(name: String) {
-        compose.waitForIdle()
-        // Compose being idle doesn't cover a dialog's window still moving in, so wait until the screen has stopped reporting changes.
-        try {
-            instrumentation.uiAutomation.waitForIdle(300, 3_000)
-        } catch (_: TimeoutException) {
-            // A countdown or a clip keeps reporting. The picture is taken anyway.
-        }
-        val image = instrumentation.uiAutomation.takeScreenshot()
-        val file = File(appContext.getExternalFilesDir(null), "$name.png")
-        file.outputStream().use { image.compress(Bitmap.CompressFormat.PNG, 100, it) }
-        image.recycle()
-        instrumentation.uiAutomation.executeShellCommand("cp ${file.absolutePath} /data/local/tmp/footyos-$name.png").use {
-            ParcelFileDescriptor.AutoCloseInputStream(it).readBytes()
-        }
     }
 }
