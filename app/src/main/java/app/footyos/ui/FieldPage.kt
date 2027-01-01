@@ -47,6 +47,10 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.GraphicsLayerScope
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.util.VelocityTracker
+import androidx.compose.ui.input.pointer.util.addPointerInputChange
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
@@ -240,7 +244,19 @@ internal class Settling(
 ) : TargetedFlingBehavior {
     private val spec: AnimationSpec<Float> = if (animated) tween(Motion.Land.ms) else snap()
 
-    suspend fun to(page: Int) = if (animated) pager.animateScrollToPage(page, animationSpec = spec) else pager.scrollToPage(page)
+    // Not named `to`: inside [connection] that calls Kotlin's own, which makes a Pair and moves nothing.
+    suspend fun turnTo(page: Int) = if (animated) pager.animateScrollToPage(page, animationSpec = spec) else pager.scrollToPage(page)
+
+    private val tracker = VelocityTracker()
+
+    /**
+     * Measures the speed of the finger on the screen, and belongs on the pager. The speed that a page
+     * reports in [connection] has its own movement in it, which makes it about double while the page
+     * goes along with the finger.
+     */
+    val finger: Modifier = Modifier.pointerInput(tracker) {
+        awaitPointerEventScope { while (true) tracker.addPointerInputChange(awaitPointerEvent(PointerEventPass.Initial).changes.first()) }
+    }
 
     private fun pageAfter(velocity: Float): Int = when {
         velocity > flick -> ceil(pager.share)
@@ -266,7 +282,7 @@ internal class Settling(
         override suspend fun onPreFling(available: Velocity): Velocity {
             if (!pager.between) return Velocity.Zero
             // A finger that moves up moves the pages on.
-            to(pageAfter(-available.y))
+            turnTo(pageAfter(-tracker.calculateVelocity().y))
             return available
         }
     }

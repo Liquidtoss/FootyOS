@@ -32,6 +32,7 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipe
 import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.unit.DpSize
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.toSize
 import app.footyos.MainActivity
 import app.footyos.domain.FieldDrills
@@ -123,6 +124,25 @@ class FieldTest {
             compose.mainClock.advanceTimeBy(1_000)
             flick()
             assertTrue("two flicks from the top of the first page must reach the field, $how", compose.onNodeWithText(ON_FIELD).isDisplayed())
+        }
+    }
+
+    /** So short that only its speed can turn the page: 100 dp in 70 ms. */
+    @Test fun aQuickFlickTurnsThePageBothWays() {
+        fun flick(down: Boolean) = compose.onRoot().performTouchInput {
+            val way = if (down) 100.dp.toPx() else -100.dp.toPx()
+            swipe(center, center + Offset(0f, way), durationMillis = 70)
+        }
+        for (animated in listOf(false, true)) {
+            val how = "animations ${if (animated) "on" else "off"}"
+            show(animated = animated)
+            compose.awaitNumbers()
+            flick(down = false)
+            assertTrue("a flick up must reach the field, $how", compose.onNodeWithText(ON_FIELD).isDisplayed())
+            assertFalse("the first page must be gone, $how", compose.onNodeWithText(ON_TODAY).isDisplayed())
+            flick(down = true)
+            assertTrue("a flick down must reach the first page, $how", compose.onNodeWithText(ON_TODAY).isDisplayed())
+            assertFalse("the field's page must be gone, $how", compose.onNodeWithText(ON_FIELD).isDisplayed())
         }
     }
 

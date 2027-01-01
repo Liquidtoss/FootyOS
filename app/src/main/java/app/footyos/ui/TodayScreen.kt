@@ -158,8 +158,8 @@ internal fun TodayScreen(
     }
 
     val scope = rememberCoroutineScope()
-    val toField: () -> Unit = { scope.launch { settling.to(FIELD) } }
-    val toDay: () -> Unit = { scope.launch { settling.to(DAY) } }
+    val toField: () -> Unit = { scope.launch { settling.turnTo(FIELD) } }
+    val toDay: () -> Unit = { scope.launch { settling.turnTo(DAY) } }
     val close = { openId = null }
     BackHandler(enabled = drill != null || pager.currentPage == FIELD || pager.targetPage == FIELD) { if (drill != null) close() else toDay() }
 
@@ -183,7 +183,7 @@ internal fun TodayScreen(
         )
         VerticalPager(
             pager,
-            Modifier.fillMaxSize(),
+            Modifier.fillMaxSize().then(settling.finger),
             beyondViewportPageCount = 1,
             flingBehavior = settling,
             userScrollEnabled = drill == null,

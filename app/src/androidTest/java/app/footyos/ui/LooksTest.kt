@@ -140,6 +140,7 @@ class LooksTest {
     // a page scrolled to its end, and a tap on a button that has left the screen hits nothing.
     private fun walk() {
         compose.awaitNumbers()
+        awaitColors()
         compose.capture("first-$colors")
         check("Today")
         compose.openField()
@@ -252,6 +253,16 @@ class LooksTest {
         check("Match review")
         compose.tap(described("Back"))
         compose.awaitText("Add a weigh-in")
+    }
+
+    /**
+     * Waits until the phone shows the colors of this pass. Compose is done with the change before
+     * it is on the screen, and a picture taken in between shows the pass before.
+     */
+    private fun awaitColors() = waitFor("the screen to turn $colors") {
+        // At the left end of the status bar there is nothing but the field.
+        val red = Color.red(Screen.picture(Rect(0, 30, 10, 40)).getPixel(0, 0))
+        (red < 160) == dark
     }
 
     /** The first screen, the field and an open drill at 360 by 640 dp with text at 200 %, for a person to look at. */
