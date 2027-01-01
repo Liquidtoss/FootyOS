@@ -18,12 +18,15 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.pager.PagerDefaults
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.rememberScrollState
@@ -125,7 +128,8 @@ internal fun FieldPage(
         val below = navigationBars.getBottom(this) + (TabBarHeight + Space.x8).roundToPx()
         // Inside the scrolling, the least height is the height of the screen.
         val screen = constraints.minHeight
-        val edge = Space.x8.toPx()
+        // Clear of the navigation bar, which can be at a side. The field lies in the middle of the screen, so both sides give the same.
+        val edge = Space.x8.toPx() + maxOf(navigationBars.getLeft(this, layoutDirection), navigationBars.getRight(this, layoutDirection))
         val room = title.height.toFloat()..(screen - below).toFloat()
         // The names grow with the text. With small text the dots still need their room.
         val field = FieldViews.whole(width.toFloat(), edge, room, LEAST_METRE * density * maxOf(1f, fontScale))
@@ -174,7 +178,11 @@ private const val FAR_GOAL = 107f
 @Composable
 private fun Top(choice: Skill?, onChoice: (Skill?) -> Unit, onBack: () -> Unit) {
     Column(
-        Modifier.fillMaxWidth().statusBarsPadding().padding(top = Space.x8, bottom = Space.x16),
+        Modifier
+            .fillMaxWidth()
+            .statusBarsPadding()
+            .windowInsetsPadding(WindowInsets.navigationBars.only(WindowInsetsSides.Horizontal))
+            .padding(top = Space.x8, bottom = Space.x16),
         verticalArrangement = Arrangement.spacedBy(Space.x8),
     ) {
         Row(

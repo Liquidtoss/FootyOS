@@ -164,10 +164,15 @@ internal fun TodayScreen(
     BackHandler(enabled = drill != null || pager.currentPage == FIELD || pager.targetPage == FIELD) { if (drill != null) close() else toDay() }
 
     // Turning the phone or scrolling without a finger can stop the pages between two, where nothing lets go of them.
-    val still = !pager.isScrollInProgress && !dayScroll.isScrollInProgress && !fieldScroll.isScrollInProgress
+    val still by remember { derivedStateOf { !pager.isScrollInProgress && !dayScroll.isScrollInProgress && !fieldScroll.isScrollInProgress } }
     LaunchedEffect(still) { if (still && pager.between) pager.scrollToPage(pager.currentPage) }
-    // The field view starts at its title each time it comes.
-    LaunchedEffect(pager.settledPage) { if (pager.settledPage == DAY) fieldScroll.scrollTo(0) }
+    // The field view starts at its title and without a drill each time it comes. One can still open in the moment before the pages set off.
+    LaunchedEffect(pager.settledPage) {
+        if (pager.settledPage == DAY) {
+            close()
+            fieldScroll.scrollTo(0)
+        }
+    }
 
     Box(Modifier.fillMaxSize()) {
         Pitch(
@@ -210,10 +215,13 @@ internal fun TodayScreen(
                     open = drill != null,
                     opening = { opening.value },
                     onOpen = {
-                        // It always opens on its own side.
-                        openId = it.id
-                        mirrored = false
-                        watching = false
+                        // Only while the pages rest on the field. On their way, or with another finger pulling them, they can end on the first.
+                        if (still && !pager.between) {
+                            // It always opens on its own side.
+                            openId = it.id
+                            mirrored = false
+                            watching = false
+                        }
                     },
                     onBack = toDay,
                     onField = { whole = it },

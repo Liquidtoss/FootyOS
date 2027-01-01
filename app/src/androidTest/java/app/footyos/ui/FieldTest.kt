@@ -24,6 +24,7 @@ import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.isDisplayed
+import androidx.compose.ui.test.isEnabled
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
@@ -35,9 +36,14 @@ import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.toSize
 import app.footyos.MainActivity
+import app.footyos.data.local.WorkoutEntryEntity
+import app.footyos.domain.ExerciseCatalog
 import app.footyos.domain.FieldDrills
+import app.footyos.domain.drillPlan
 import app.footyos.ui.theme.FootyOsTheme
+import java.time.LocalDate
 import kotlin.math.abs
+import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -179,7 +185,60 @@ class FieldTest {
         assertEquals(ELEVEN, onTheField())
     }
 
+    @Test fun aLinkToTodayShowsItsFirstScreen() {
+        compose.openField()
+        compose.follow("today")
+        assertFirstScreen("from the field")
+
+        compose.openField()
+        open(HALF_TURN)
+        compose.follow("today")
+        assertFirstScreen("from an open drill")
+
+        compose.openField()
+        open(HALF_TURN)
+        compose.openTab("Food")
+        compose.follow("today")
+        assertFirstScreen("from another tab, with a drill left open")
+    }
+
+    @Test fun aFinishedSessionLeadsToTheFirstScreen() {
+        // All but one exercise is logged, so saving that one ends the session.
+        runBlocking {
+            ExerciseCatalog.wednesday.mapNotNull(ExerciseCatalog::byId).filter { it.id != "swing" }.forEach {
+                container.trainingRepository.saveWorkout(WorkoutEntryEntity(date = LocalDate.now().toString(), exerciseId = it.id, loadLb = null, sets = it.drillPlan().sets, reps = null, rpe = null))
+            }
+        }
+        compose.openField()
+        open(HALF_TURN)
+        compose.openTab("Train")
+        compose.openTab("Power")
+        compose.awaitNode(button("Just log") and isEnabled())
+        compose.tap("Just log")
+        compose.tapUntil("Save and finish") { compose.shows(hasText("Back to Today")) }
+        compose.tap("Back to Today")
+        assertFirstScreen("after a finished session")
+    }
+
     // ---- A drill ----
+
+    /** One finger lifts from the button back up, and another from a drill while the pages are on their way. */
+    @Test fun noDrillOpensWhileThePagesLeaveTheField() {
+        show(animated = true)
+        compose.openField()
+        fun middle(words: String) = compose.onNode(described(words)).fetchSemanticsNode().boundsInRoot.center
+        val up = middle("Back to today")
+        val dot = middle(HALF_TURN)
+        compose.onRoot().performTouchInput {
+            down(0, up)
+            down(1, dot)
+            advanceEventTime(60)
+            up(0)
+            advanceEventTime(50)
+            up(1)
+        }
+        assertFirstScreen("after the button back up")
+    }
 
     @Test fun shootThenFarPostFinish() {
         compose.openField()
@@ -429,6 +488,13 @@ class FieldTest {
     private fun open(words: String) {
         compose.bringDrill(words).performClick()
         compose.onNode(heading(words.substringBefore(','))).assertIsDisplayed()
+    }
+
+    private fun assertFirstScreen(how: String) {
+        compose.awaitText(ON_TODAY)
+        assertTrue("the first screen must show $how", compose.onNodeWithText(ON_TODAY).isDisplayed())
+        assertFalse("the field's page must be gone $how", compose.onNodeWithText(ON_FIELD).isDisplayed())
+        assertFalse("no drill may be open $how", compose.shows(hasText("Useful here")))
     }
 
     private fun back() {
