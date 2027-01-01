@@ -10,13 +10,12 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.material3.FilterChip
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -35,6 +34,7 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.Lifecycle
@@ -48,6 +48,9 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
 import app.footyos.domain.Exercise
+import app.footyos.ui.theme.LocalFootyColors
+import app.footyos.ui.theme.QuietButton
+import app.footyos.ui.theme.Space
 
 /** Offline form demonstration. Playback never advances the workout timer or counts reps. */
 @Composable
@@ -61,10 +64,10 @@ fun DemoPlayer(demo: Demo, playing: Boolean = true) = key(demo.clip) {
     var rightWing by remember { mutableStateOf(false) }
     var failed by remember { mutableStateOf(false) }
     var clip by remember { mutableIntStateOf(demo.clip) }
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(Space.x8)) {
         if (failed) {
             Text("The demo couldn’t play. The written cues are still available.", Modifier.semantics { liveRegion = LiveRegionMode.Polite })
-            TextButton(onClick = { failed = false }) { Text("Retry demo") }
+            QuietButton("Retry demo", { failed = false })
         } else {
             key(clip) {
                 Clip(
@@ -74,36 +77,71 @@ fun DemoPlayer(demo: Demo, playing: Boolean = true) = key(demo.clip) {
                     speed = if (slow) 0.5f else 1f,
                     mirrored = demo.hasWings && !rightWing,
                     onFailed = { failed = true },
-                    modifier = Modifier.align(Alignment.CenterHorizontally),
+                    modifier = Modifier.align(Alignment.CenterHorizontally).widthIn(max = 360.dp).fillMaxWidth().aspectRatio(1f)
+                        .clip(MaterialTheme.shapes.medium),
                 )
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                TextButton(enabled = playing, onClick = { paused = !paused }) {
-                    Text(if (!playing) "Demo paused" else if (paused) "Play demo" else "Pause demo")
-                }
-                TextButton(onClick = { slow = !slow }, modifier = Modifier.semantics { contentDescription = if (slow) "Half speed" else "Normal speed" }) { Text(if (slow) "0.5×" else "1×") }
+            Row(horizontalArrangement = Arrangement.spacedBy(Space.x8)) {
+                QuietButton(if (!playing) "Demo paused" else if (paused) "Play demo" else "Pause demo", { paused = !paused }, enabled = playing)
+                QuietButton(if (slow) "0.5×" else "1×", { slow = !slow }, Modifier.semantics { contentDescription = if (slow) "Half speed" else "Normal speed" })
             }
-            if (demo.hasWings) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilterChip(selected = !rightWing, onClick = { rightWing = false }, label = { Text("Left wing") })
-                FilterChip(selected = rightWing, onClick = { rightWing = true }, label = { Text("Right wing") })
+            // The wing and the angle are choices: the one in ink is the one that plays.
+            if (demo.hasWings) Row(Modifier.selectableGroup(), horizontalArrangement = Arrangement.spacedBy(Space.x8)) {
+                QuietButton("Left wing", { rightWing = false }, selected = !rightWing)
+                QuietButton("Right wing", { rightWing = true }, selected = rightWing)
             }
-            if (demo.angles.isNotEmpty()) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                demo.angles.forEach { angle ->
-                    FilterChip(selected = clip == angle.clip, onClick = { clip = angle.clip }, label = { Text(angle.label) })
+            if (demo.angles.isNotEmpty()) {
+                FlowRow(Modifier.selectableGroup(), horizontalArrangement = Arrangement.spacedBy(Space.x8), verticalArrangement = Arrangement.spacedBy(Space.x8)) {
+                    demo.angles.forEach { angle -> QuietButton(angle.label, { clip = angle.clip }, selected = clip == angle.clip) }
                 }
             }
         }
         demo.muscles?.let {
             Text("Works: $it", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.bodySmall)
         }
-        Text(demo.note, style = MaterialTheme.typography.bodySmall)
+        // A paragraph to read, so it has the size and the ink of the points around it.
+        Text(demo.note, style = MaterialTheme.typography.bodyLarge, color = LocalFootyColors.current.ink)
     }
 }
 
-/** Holds a video decoder only while the app is on screen. */
+/**
+ * Only the moving picture of how [exercise] is done, for a screen that lays its own controls
+ * over it. It fills the space it is given: the clip is square and stands on the bottom edge,
+ * and what is left around it has the clip's own backdrop color, so no edge shows. It runs
+ * while [playing], at half speed when [slow]. A clip that can't play says so and can be tried
+ * again. Whoever shows this also keeps [FigureCredit] within reach.
+ */
+@Composable
+fun ExerciseClip(exercise: Exercise, modifier: Modifier = Modifier, playing: Boolean = true, slow: Boolean = false) {
+    val demo = remember(exercise.id) { Demo.of(exercise) }
+    key(demo.clip) {
+        var failed by remember { mutableStateOf(false) }
+        if (failed) {
+            Column(
+                modifier.background(BACKDROP).padding(Space.x16).semantics { liveRegion = LiveRegionMode.Polite },
+                verticalArrangement = Arrangement.spacedBy(Space.x16, Alignment.CenterVertically),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                // Black, because the backdrop is the same light gray in the dark scheme too.
+                Text("The demo couldn’t play. The cue below still applies.", color = Color.Black, style = MaterialTheme.typography.bodyLarge, textAlign = TextAlign.Center)
+                QuietButton("Retry demo", { failed = false })
+            }
+        } else {
+            Clip(demo.name, demo.clip, running = playing, speed = if (slow) 0.5f else 1f, mirrored = false, onFailed = { failed = true }, modifier = modifier, loadingNote = false)
+        }
+    }
+}
+
+/**
+ * Holds a video decoder only while the app is on screen. [modifier] gives the size. The clip
+ * is the largest square that fits in it, on its bottom edge.
+ */
 @OptIn(UnstableApi::class)
 @Composable
-private fun Clip(name: String, @RawRes clip: Int, running: Boolean, speed: Float, mirrored: Boolean, onFailed: () -> Unit, modifier: Modifier) {
+private fun Clip(
+    name: String, @RawRes clip: Int, running: Boolean, speed: Float, mirrored: Boolean, onFailed: () -> Unit, modifier: Modifier,
+    loadingNote: Boolean = true,
+) {
     val context = LocalContext.current
     val lifecycle by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
     val view = remember { TextureView(context) }
@@ -138,14 +176,11 @@ private fun Clip(name: String, @RawRes clip: Int, running: Boolean, speed: Float
         player?.playWhenReady = running && lifecycle.isAtLeast(Lifecycle.State.RESUMED)
     }
     LaunchedEffect(player, speed) { player?.setPlaybackSpeed(speed) }
-    Box(
-        modifier.widthIn(max = 360.dp).fillMaxWidth().aspectRatio(1f)
-            .clip(MaterialTheme.shapes.medium).background(BACKDROP)
-            .semantics { contentDescription = "Demonstration: $name" },
-    ) {
-        AndroidView(factory = { view }, modifier = Modifier.fillMaxSize(), update = { it.scaleX = if (mirrored) -1f else 1f })
-        if (!drawn) Box(Modifier.fillMaxSize().background(BACKDROP)) {
-            Text("Loading demo…", Modifier.align(Alignment.Center), color = Color.Black)
+    Box(modifier.background(BACKDROP).semantics { contentDescription = "Demonstration: $name" }) {
+        AndroidView(factory = { view }, modifier = Modifier.align(Alignment.BottomCenter).aspectRatio(1f), update = { it.scaleX = if (mirrored) -1f else 1f })
+        // Until the first frame is there, the backdrop hides the empty view.
+        if (!drawn) Box(Modifier.matchParentSize().background(BACKDROP)) {
+            if (loadingNote) Text("Loading demo…", Modifier.align(Alignment.Center), color = Color.Black)
         }
     }
 }

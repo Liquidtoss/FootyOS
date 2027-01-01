@@ -1,51 +1,53 @@
 package app.footyos.ui.theme
 
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.darkColorScheme
-import androidx.compose.runtime.Composable
-import androidx.compose.ui.graphics.Color
-import androidx.compose.material3.Shapes
-import androidx.compose.material3.Typography
+import android.content.ContentResolver
+import android.provider.Settings
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Shapes
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.compose.LifecycleResumeEffect
 
-private val FootyColors = darkColorScheme(
-    primary = Color(0xFFD2F65A),
-    primaryContainer = Color(0xFF29351B),
-    onPrimaryContainer = Color(0xFFD2F65A),
-    secondary = Color(0xFFB8C7EE),
-    secondaryContainer = Color(0xFF29351B),
-    onSecondaryContainer = Color(0xFFD2F65A),
-    background = Color(0xFF0B0D0E),
-    surface = Color(0xFF151819),
-    surfaceVariant = Color(0xFF202425),
-    surfaceContainer = Color(0xFF151819),
-    surfaceContainerHigh = Color(0xFF202425),
-    onSurfaceVariant = Color(0xFFA5ACAE),
-    outline = Color(0xFF586062),
-    outlineVariant = Color(0xFF2B3032),
-    onPrimary = Color(0xFF172005),
-    onBackground = Color(0xFFF6F8FA),
-    onSurface = Color(0xFFF6F8FA),
+private val FootyShapes = Shapes(
+    extraSmall = RoundedCornerShape(Space.x4),
+    small = RoundedCornerShape(Space.x8),
+    medium = RoundedCornerShape(Space.x16),
+    large = RoundedCornerShape(Space.x24),
+    extraLarge = RoundedCornerShape(Space.x32),
 )
 
+/** The app's look. Light or dark follows the phone, and so does switching animations off. */
 @Composable
-fun FootyOsTheme(content: @Composable () -> Unit) {
-    MaterialTheme(
-        colorScheme = FootyColors,
-        shapes = Shapes(small = RoundedCornerShape(12.dp), medium = RoundedCornerShape(20.dp), large = RoundedCornerShape(28.dp)),
-        typography = Typography(
-            headlineLarge = TextStyle(fontSize = 34.sp, lineHeight = 40.sp, fontWeight = FontWeight.Bold, letterSpacing = (-1).sp),
-            headlineMedium = TextStyle(fontSize = 28.sp, lineHeight = 34.sp, fontWeight = FontWeight.Bold),
-            titleLarge = TextStyle(fontSize = 22.sp, lineHeight = 28.sp, fontWeight = FontWeight.SemiBold),
-            titleMedium = TextStyle(fontSize = 17.sp, lineHeight = 23.sp, fontWeight = FontWeight.SemiBold),
-            bodyLarge = TextStyle(fontSize = 16.sp, lineHeight = 24.sp),
-            bodyMedium = TextStyle(fontSize = 14.sp, lineHeight = 21.sp),
-            labelLarge = TextStyle(fontSize = 14.sp, lineHeight = 20.sp, fontWeight = FontWeight.SemiBold),
-        ),
-        content = content,
-    )
+fun FootyOsTheme(dark: Boolean = isSystemInDarkTheme(), content: @Composable () -> Unit) {
+    val colors = if (dark) FootyColors.Dark else FootyColors.Light
+    CompositionLocalProvider(LocalFootyColors provides colors, LocalMotion provides motionSetting()) {
+        MaterialTheme(
+            colorScheme = remember(colors, dark) { materialScheme(colors, dark) },
+            shapes = FootyShapes,
+            typography = FootyTypography,
+            content = content,
+        )
+    }
 }
+
+// Read again each time the app comes back to the front, because the setting lives outside it.
+@Composable
+private fun motionSetting(): MotionSetting {
+    val resolver = LocalContext.current.contentResolver
+    var reduced by remember(resolver) { mutableStateOf(animationsOff(resolver)) }
+    LifecycleResumeEffect(resolver) {
+        reduced = animationsOff(resolver)
+        onPauseOrDispose { }
+    }
+    return remember(reduced) { MotionSetting(reduced) }
+}
+
+private fun animationsOff(resolver: ContentResolver): Boolean =
+    Settings.Global.getFloat(resolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f

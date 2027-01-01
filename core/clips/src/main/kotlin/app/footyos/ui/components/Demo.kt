@@ -1,5 +1,6 @@
 package app.footyos.ui.components
 
+import androidx.annotation.DrawableRes
 import androidx.annotation.RawRes
 import app.footyos.core.clips.R
 import app.footyos.domain.Exercise
@@ -15,6 +16,8 @@ class Demo private constructor(
     internal val hasWings: Boolean = false,
     /** Every view of the movement, starting with [clip]. Empty when there is only one. */
     internal val angles: List<Angle> = emptyList(),
+    /** One picture out of the clip, for a row in a list. The three moves on the pitch have none. */
+    @param:DrawableRes internal val still: Int? = null,
 ) {
     internal class Angle(val label: String, @param:RawRes val clip: Int)
 
@@ -40,25 +43,26 @@ class Demo private constructor(
         private const val OTHER_SIDE = "One side shown • repeat on the other side"
         private const val OWN_PACE = "Move at your own pace"
 
-        /** Every exercise in the catalogue has a clip, which `DemoTest` checks. */
+        /** Every exercise in the catalogue has a clip and a still of it, which `DemoTest` checks. */
         fun of(exercise: Exercise): Demo {
-            fun demo(@RawRes clip: Int, muscles: String, note: String) = Demo(exercise.name, clip, note, muscles)
+            fun demo(@RawRes clip: Int, @DrawableRes still: Int, muscles: String, note: String) =
+                Demo(exercise.name, clip, note, muscles, still = still)
             return when (exercise.id) {
-                "swing" -> demo(R.raw.kettlebell_swing, "glutes, hamstrings, core", OWN_PACE)
-                "goblet_squat" -> demo(R.raw.goblet_squat, "quads, glutes", OWN_PACE)
-                "split_squat" -> demo(R.raw.split_squat, "quads, glutes", OTHER_SIDE)
-                "single_leg_rdl" -> demo(R.raw.single_leg_rdl, "hamstrings, glutes", OTHER_SIDE)
-                "floor_press" -> demo(R.raw.floor_press, "chest, triceps", OTHER_SIDE)
-                "row" -> demo(R.raw.kettlebell_row, "back, biceps", OTHER_SIDE)
-                "overhead_press" -> demo(R.raw.overhead_press, "shoulders, triceps", OTHER_SIDE)
-                "suitcase_carry" -> demo(R.raw.suitcase_carry, "core, forearms", OTHER_SIDE)
+                "swing" -> demo(R.raw.kettlebell_swing, R.drawable.still_kettlebell_swing, "glutes, hamstrings, core", OWN_PACE)
+                "goblet_squat" -> demo(R.raw.goblet_squat, R.drawable.still_goblet_squat, "quads, glutes", OWN_PACE)
+                "split_squat" -> demo(R.raw.split_squat, R.drawable.still_split_squat, "quads, glutes", OTHER_SIDE)
+                "single_leg_rdl" -> demo(R.raw.single_leg_rdl, R.drawable.still_single_leg_rdl, "hamstrings, glutes", OTHER_SIDE)
+                "floor_press" -> demo(R.raw.floor_press, R.drawable.still_floor_press, "chest, triceps", OTHER_SIDE)
+                "row" -> demo(R.raw.kettlebell_row, R.drawable.still_kettlebell_row, "back, biceps", OTHER_SIDE)
+                "overhead_press" -> demo(R.raw.overhead_press, R.drawable.still_overhead_press, "shoulders, triceps", OTHER_SIDE)
+                "suitcase_carry" -> demo(R.raw.suitcase_carry, R.drawable.still_suitcase_carry, "core, forearms", OTHER_SIDE)
                 "copenhagen" -> demo(
-                    R.raw.copenhagen_plank, "inner thighs, core",
+                    R.raw.copenhagen_plank, R.drawable.still_copenhagen_plank, "inner thighs, core",
                     "Shown with the foot on the bench. Rest your knee on it instead to make it easier • repeat on the other side",
                 )
-                "hamstring_slider" -> demo(R.raw.slider_curl, "hamstrings, glutes", OWN_PACE)
-                "calf_raise" -> demo(R.raw.calf_raise, "calves", OWN_PACE)
-                "tibialis_raise" -> demo(R.raw.tibialis_raise, "shins", OWN_PACE)
+                "hamstring_slider" -> demo(R.raw.slider_curl, R.drawable.still_slider_curl, "hamstrings, glutes", OWN_PACE)
+                "calf_raise" -> demo(R.raw.calf_raise, R.drawable.still_calf_raise, "calves", OWN_PACE)
+                "tibialis_raise" -> demo(R.raw.tibialis_raise, R.drawable.still_tibialis_raise, "shins", OWN_PACE)
                 else -> error("No clip for ${exercise.id}")
             }
         }

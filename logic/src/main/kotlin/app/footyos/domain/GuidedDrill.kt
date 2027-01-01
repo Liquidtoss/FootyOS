@@ -31,4 +31,12 @@ data class GuidedDrill(
         val switchingSides = plan.sides == 2 && round % 2 == 0
         copy(phase = DrillPhase.Rest, round = round + 1, remaining = if (switchingSides) 15 else 60)
     }
+    /** A longer rest. Outside a rest there is nothing to lengthen. */
+    fun addRest(seconds: Int = 15): GuidedDrill =
+        if (phase == DrillPhase.Rest) copy(remaining = (remaining + seconds).coerceAtLeast(0)) else this
+    /** Ends a rest early: the round that was waiting starts its work now. */
+    fun skipRest(plan: DrillPlan): GuidedDrill =
+        if (phase == DrillPhase.Rest) copy(phase = DrillPhase.Work, remaining = plan.seconds ?: 0) else this
+    /** Whole sets finished so far. A set with two sides counts once both are done. */
+    fun setsDone(plan: DrillPlan): Int = round / plan.sides
 }

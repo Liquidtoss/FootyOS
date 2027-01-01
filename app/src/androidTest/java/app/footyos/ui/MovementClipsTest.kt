@@ -51,7 +51,7 @@ class MovementClipsTest {
         compose.onNodeWithText("Pause demo").performClick()
         compose.waitForIdle()
         SystemClock.sleep(500)
-        assertTrue("a paused demo must stand still", !moves(demo))
+        assertTrue("a paused demo must stand still", standsStill(demo))
         compose.onNodeWithText("1×").performClick()
         compose.onNodeWithText("Play demo").performClick()
         compose.onNodeWithText("0.5×").assertIsDisplayed()
@@ -108,7 +108,31 @@ class MovementClipsTest {
     /** Looks several times, because every movement has moments of stillness. */
     private fun moves(demo: Demo): Boolean {
         val first = picture(demo)
-        return (1..6).any { SystemClock.sleep(500); difference(first, picture(demo)) > 200 }
+        return (1..LOOKS).any { SystemClock.sleep(500); difference(first, picture(demo)) > 200 }
+    }
+
+    /**
+     * True when the picture stays the same for as many looks as [moves] takes. A picture that was
+     * on its way to the screen when the clip was paused may still arrive first, and a busy emulator
+     * brings it later than any fixed wait allows for. So a change at one of the first [LATE_LOOKS]
+     * looks only starts the count again, from the new picture. A change after those is a clip that
+     * plays on.
+     */
+    private fun standsStill(demo: Demo): Boolean {
+        var first = picture(demo)
+        var same = 0
+        var looks = 0
+        while (same < LOOKS) {
+            SystemClock.sleep(500)
+            val now = picture(demo)
+            when {
+                difference(first, now) <= 200 -> same++
+                looks < LATE_LOOKS -> { first = now; same = 0 }
+                else -> return false
+            }
+            looks++
+        }
+        return true
     }
 
     private fun screen(): Bitmap {
@@ -129,5 +153,13 @@ class MovementClipsTest {
         val before = pixels(a)
         val after = pixels(b)
         return before.indices.count { i -> listOf(16, 8, 0).sumOf { abs(((before[i] shr it) and 255) - ((after[i] shr it) and 255)) } > 45 }
+    }
+
+    private companion object {
+        /** How often a picture is compared, half a second apart, before it counts as moving or as still. */
+        const val LOOKS = 6
+
+        /** The looks at which the last picture of a clip that was just paused may still turn up. */
+        const val LATE_LOOKS = 2
     }
 }

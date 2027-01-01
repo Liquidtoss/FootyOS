@@ -1,8 +1,12 @@
 <resources xmlns:tools="http://schemas.android.com/tools">
+    <!-- What the window shows before the first frame is drawn. The background is the theme's
+         ground color for light, so the app doesn't open with a flash of another color. -->
     <style name="Theme.FootyOS" parent="android:style/Theme.Material.Light.NoActionBar">
         <item name="android:fontFamily">sans</item>
-        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowBackground">#F2F2F7</item>
         <item name="android:statusBarColor">@android:color/transparent</item>
-        <item name="android:navigationBarColor">@android:color/black</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowLightNavigationBar" tools:targetApi="27">true</item>
     </style>
 </resources>
