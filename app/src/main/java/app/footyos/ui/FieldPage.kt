@@ -45,6 +45,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.GraphicsLayerScope
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalDensity
@@ -86,6 +87,9 @@ import kotlin.math.roundToInt
  * While the page slides in, [share] of the way, the drills stay on the field and not on the page:
  * [view] says how the field lies on the screen. Both are read while placing, so nothing is
  * composed or measured again. The drill of [today]'s move is the one in orange.
+ *
+ * While a drill is [open] the page doesn't scroll, and as far as [opening] says, from 0 to 1, it
+ * is gone. Once it is gone, neither a keyboard nor a screen reader finds anything of it.
  */
 @Composable
 internal fun FieldPage(
@@ -94,6 +98,8 @@ internal fun FieldPage(
     view: () -> FieldView,
     choice: Skill?,
     today: KeyMove?,
+    open: Boolean,
+    opening: () -> Float,
     onChoice: (Skill?) -> Unit,
     onOpen: (FieldDrill) -> Unit,
     onBack: () -> Unit,
@@ -108,7 +114,7 @@ internal fun FieldPage(
             // After all the spots, so a name is never under the area around a dot that takes its touch.
             { for (drill in drills) key(drill.id) { FieldName(drill) { onOpen(drill) } } },
         ),
-        Modifier.fillMaxSize().verticalScroll(scroll, overscrollEffect = null),
+        Modifier.fillMaxSize().graphicsLayer { alpha = 1f - opening() }.verticalScroll(scroll, overscrollEffect = null, enabled = !open),
     ) { (tops, spots, names), constraints ->
         val width = constraints.maxWidth
         val title = tops.single().measure(Constraints.fixedWidth(width))
@@ -134,6 +140,7 @@ internal fun FieldPage(
             inside = Rect(edge, title.height.toFloat(), width - edge, (height - below).toFloat()),
         )
         layout(width, height) {
+            if (opening() == 1f) return@layout
             title.place(0, 0)
             val come = share()
             if (come <= 0.5f) return@layout

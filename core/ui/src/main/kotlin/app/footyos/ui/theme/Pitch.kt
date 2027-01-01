@@ -17,6 +17,8 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.unit.Dp
+import app.footyos.domain.FieldDrill
+import app.footyos.domain.Place
 import kotlin.math.acos
 import kotlin.math.cos
 import kotlin.math.sin
@@ -48,7 +50,9 @@ private const val CHALK = 0.55f
  * [top] is how far down the goal line lies, for a pitch that runs on under a heading: the
  * grass and the glow of the lights fill the room above it.
  * [view] says how the field lies instead of [top], for a field that moves, and [runAlpha] how
- * much of the run shows. Both are read while drawing, so a change of either composes nothing again.
+ * much of the run shows. [drill] is drawn with where it starts, the run, the ball's way, its
+ * cones and defenders and the area where it is useful, as far as [drillAlpha] says. These
+ * three functions are read while drawing, so a change of what they give composes nothing again.
  */
 @Composable
 fun Pitch(
@@ -58,6 +62,8 @@ fun Pitch(
     top: Dp = Space.x16,
     view: (() -> FieldView)? = null,
     runAlpha: () -> Float = { 1f },
+    drill: FieldDrill? = null,
+    drillAlpha: () -> Float = { 1f },
 ) {
     val colors = LocalFootyColors.current
     val orange = MaterialTheme.colorScheme.tertiary
@@ -100,6 +106,8 @@ fun Pitch(
         }
         val shown = runAlpha()
         if (run != null && shown > 0f) drawRun(run, field, orange.copy(alpha = shown), colors.ink.copy(alpha = shown))
+        val opened = drillAlpha()
+        if (drill != null && opened > 0f) drawDrill(drill, seen, orange.copy(alpha = opened), colors.ink.copy(alpha = opened))
     }
 }
 
@@ -181,32 +189,12 @@ private fun DrawScope.drawLines(field: Field, ink: Color) = with(field) {
 }
 
 private fun DrawScope.drawRun(run: PitchRun, field: Field, orange: Color, ink: Color) = with(field) {
-    val thick = Stroke(width = Space.x4.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
+    val thick = thick()
 
-    fun defender(x: Float, y: Float) = drawCircle(ink, Space.x4.toPx(), at(x, y))
+    fun defender(x: Float, y: Float) = drawDefender(ink, at(x, y))
 
     // An arrowhead at [tip] for a run that came from the direction of [before].
-    fun arrow(tip: Offset, before: Offset) {
-        val back = before - tip
-        val length = back.getDistance()
-        if (length == 0f) return
-        val barb = back / length * (2f * scale)
-        fun turned(degrees: Double): Offset {
-            val angle = Math.toRadians(degrees)
-            return Offset(
-                (barb.x * cos(angle) - barb.y * sin(angle)).toFloat(),
-                (barb.x * sin(angle) + barb.y * cos(angle)).toFloat(),
-            )
-        }
-        val left = tip + turned(35.0)
-        val right = tip + turned(-35.0)
-        val head = Path().apply {
-            moveTo(left.x, left.y)
-            lineTo(tip.x, tip.y)
-            lineTo(right.x, right.y)
-        }
-        drawPath(head, orange, style = thick)
-    }
+    fun arrow(tip: Offset, before: Offset) = drawArrow(orange, tip, before, barb = 2f * scale)
 
     when (run) {
         PitchRun.CutInside -> {
@@ -218,14 +206,7 @@ private fun DrawScope.drawRun(run: PitchRun, field: Field, orange: Color, ink: C
             }
             drawPath(path, orange, style = thick)
             // The shot, in dots from where the run ends to the goal.
-            drawLine(
-                ink,
-                at(29f, 14.6f),
-                at(MIDDLE - 0.4f, 0.6f),
-                strokeWidth = Space.x4.toPx() * 0.75f,
-                cap = StrokeCap.Round,
-                pathEffect = PathEffect.dashPathEffect(floatArrayOf(Space.x4.toPx() / 2, Space.x8.toPx())),
-            )
+            drawPath(Path().apply { start(29f, 14.6f); line(MIDDLE - 0.4f, 0.6f) }, ink, style = dots())
             defender(10.8f, 18.6f)
         }
         PitchRun.BodyFeint -> {
@@ -257,4 +238,94 @@ private fun DrawScope.drawRun(run: PitchRun, field: Field, orange: Color, ink: C
             defender(11.5f, 37f)
         }
     }
+}
+
+private fun DrawScope.drawDrill(drill: FieldDrill, view: FieldView, orange: Color, ink: Color) {
+    val width = size.width
+    fun List<Place>.seen() = map { view.at(it, width) }
+
+    val useful = rounded(drill.useful.seen(), Space.x16.toPx())
+    drawPath(useful, ink.copy(alpha = ink.alpha * SHADE))
+    val dashes = PathEffect.dashPathEffect(floatArrayOf(Space.x8.toPx(), Space.x4.toPx()))
+    drawPath(useful, ink, style = Stroke(width = Space.x4.toPx() / 2, pathEffect = dashes))
+
+    if (drill.ball.isNotEmpty()) drawPath(curve(bends(drill.ball.seen())), ink, style = dots())
+    val run = bends(drill.run.seen())
+    drawPath(curve(run), orange, style = thick())
+    // Where the ball goes on from the end of the run, its dots show the way.
+    if (drill.ball.firstOrNull() != drill.run.last()) drawArrow(orange, run.last().to, run.last().by, barb = Space.x8.toPx())
+
+    val cone = Space.x4.toPx() * 1.5f
+    for (at in drill.cones.seen()) {
+        val triangle = Path().apply {
+            moveTo(at.x, at.y - cone)
+            lineTo(at.x + cone, at.y + cone)
+            lineTo(at.x - cone, at.y + cone)
+            close()
+        }
+        drawPath(triangle, ink)
+    }
+    for (at in drill.defenders.seen()) drawDefender(ink, at)
+    drawCircle(orange, DrillDot.toPx() / 2, view.at(drill.start, width))
+}
+
+/** The dot where an open drill starts. */
+val DrillDot = Space.x16
+
+/** How much ink the useful area has in it. */
+private const val SHADE = 0.12f
+
+private fun DrawScope.thick() = Stroke(width = Space.x4.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
+
+/** The way of a ball that is shot or passed. */
+private fun DrawScope.dots() = Stroke(
+    width = Space.x4.toPx() * 0.75f,
+    cap = StrokeCap.Round,
+    pathEffect = PathEffect.dashPathEffect(floatArrayOf(Space.x4.toPx() / 2, Space.x8.toPx())),
+)
+
+private fun DrawScope.drawDefender(ink: Color, at: Offset) = drawCircle(ink, Space.x4.toPx(), at)
+
+/** An arrowhead at [tip] for a run that came from the direction of [before], with two lines of the length of [barb]. */
+private fun DrawScope.drawArrow(orange: Color, tip: Offset, before: Offset, barb: Float) {
+    val back = before - tip
+    val length = back.getDistance()
+    if (length == 0f) return
+    val line = back / length * barb
+    fun turned(degrees: Double): Offset {
+        val angle = Math.toRadians(degrees)
+        return Offset(
+            (line.x * cos(angle) - line.y * sin(angle)).toFloat(),
+            (line.x * sin(angle) + line.y * cos(angle)).toFloat(),
+        )
+    }
+    val left = tip + turned(35.0)
+    val right = tip + turned(-35.0)
+    val head = Path().apply {
+        moveTo(left.x, left.y)
+        lineTo(tip.x, tip.y)
+        lineTo(right.x, right.y)
+    }
+    drawPath(head, orange, style = thick())
+}
+
+private fun curve(bends: List<Bend>) = Path().apply {
+    bends.first().from.let { moveTo(it.x, it.y) }
+    for (bend in bends) quadraticTo(bend.by.x, bend.by.y, bend.to.x, bend.to.y)
+}
+
+/** The closed shape between [corners], each rounded from [round] pixels before it, or from halfway where a side is short. */
+private fun rounded(corners: List<Offset>, round: Float) = Path().apply {
+    corners.forEachIndexed { index, corner ->
+        fun toward(other: Offset): Offset {
+            val side = other - corner
+            val length = side.getDistance()
+            return if (length == 0f) corner else corner + side * (minOf(round, length / 2) / length)
+        }
+        val before = toward(corners[(index + corners.size - 1) % corners.size])
+        val after = toward(corners[(index + 1) % corners.size])
+        if (index == 0) moveTo(before.x, before.y) else lineTo(before.x, before.y)
+        quadraticTo(corner.x, corner.y, after.x, after.y)
+    }
+    close()
 }

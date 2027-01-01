@@ -108,7 +108,7 @@ fun Modifier.rise(index: Int = 0): Modifier {
 
 /** [target], reached over [motion], or at once with the phone's animations off. */
 @Composable
-internal fun moved(target: Float, motion: Motion = Motion.Move): State<Float> =
+fun moved(target: Float, motion: Motion = Motion.Move): State<Float> =
     if (LocalMotion.current.reduced) rememberUpdatedState(target) else animateFloatAsState(target, tween(motion.ms), label = "moved")
 
 @Composable

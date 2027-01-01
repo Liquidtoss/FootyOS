@@ -16,7 +16,7 @@ class Demo private constructor(
     internal val hasWings: Boolean = false,
     /** Every view of the movement, starting with [clip]. Empty when there is only one. */
     internal val angles: List<Angle> = emptyList(),
-    /** One picture out of the clip, for a row in a list. The three moves on the pitch have none. */
+    /** One picture out of the clip, for a row in a list. The moves on the pitch have none. */
     @param:DrawableRes internal val still: Int? = null,
 ) {
     internal class Angle(val label: String, @param:RawRes val clip: Int)
@@ -36,9 +36,19 @@ class Demo private constructor(
             angles = CUT_INSIDE_ANGLES,
         )
         val stopStart = Demo(
-            "Stop, start, explode", R.raw.stop_start_explode,
+            "Stop, start, explode", STOP_AND_GO_CLIP,
             "Stop the ball dead with your sole and hold for a moment. Then push it past your player and explode after it.",
+            hasWings = true,
         )
+
+        /** Null in a build without the private clips, because there is no public clip of it. */
+        val cruyffTurn: Demo? = CRUYFF_TURN_CLIP?.let {
+            Demo(
+                "Cruyff turn", it,
+                "Shape to cross and plant your other foot beside the ball. Hook the ball back behind that leg with the inside of your crossing foot. Then turn and sprint away.",
+                hasWings = true,
+            )
+        }
 
         private const val OTHER_SIDE = "One side shown • repeat on the other side"
         private const val OWN_PACE = "Move at your own pace"

@@ -24,7 +24,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -55,8 +54,7 @@ import androidx.compose.ui.unit.dp
 import app.footyos.domain.SessionKind
 import app.footyos.domain.WeekPlan
 import app.footyos.ui.components.Demo
-import app.footyos.ui.components.DemoPlayer
-import app.footyos.ui.components.FigureCredit
+import app.footyos.ui.components.DemoDialog
 import app.footyos.ui.theme.ControlRules
 import app.footyos.ui.theme.LocalFootyColors
 import app.footyos.ui.theme.LocalMotion
@@ -64,7 +62,6 @@ import app.footyos.ui.theme.MainButton
 import app.footyos.ui.theme.Motion
 import app.footyos.ui.theme.Pitch
 import app.footyos.ui.theme.PitchRun
-import app.footyos.ui.theme.QuietButton
 import app.footyos.ui.theme.Space
 import java.time.format.TextStyle
 import java.util.Locale
@@ -111,22 +108,7 @@ fun FootballScreen(onReviewMatch: () -> Unit) {
     }
 
     Move.entries.firstOrNull { it.name == playing }?.let { move ->
-        AlertDialog(
-            onDismissRequest = { playing = null },
-            // As wide as the dialog, like the buttons of the other dialogs.
-            confirmButton = { QuietButton("Close", { playing = null }, Modifier.fillMaxWidth()) },
-            title = { Text(move.demo.name) },
-            text = {
-                Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(Space.x8)) {
-                    DemoPlayer(move.demo)
-                    FigureCredit()
-                }
-            },
-            // The surface color, so the quiet fill of the button shows on it.
-            containerColor = colors.surface,
-            titleContentColor = colors.ink,
-            textContentColor = colors.ink,
-        )
+        DemoDialog(move.demo) { playing = null }
     }
 }
 

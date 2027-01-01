@@ -33,6 +33,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -61,11 +62,14 @@ import app.footyos.data.SettingsRepository
 import app.footyos.data.WeightRepository
 import app.footyos.domain.Amount
 import app.footyos.domain.DayFood
+import app.footyos.domain.FieldDrills
 import app.footyos.domain.KeyMove
 import app.footyos.domain.SessionKind
+import app.footyos.domain.Side
 import app.footyos.domain.Skill
 import app.footyos.domain.TodayHero
 import app.footyos.domain.WeekPlan
+import app.footyos.ui.components.DemoDialog
 import app.footyos.ui.components.Load
 import app.footyos.ui.theme.AmountBar
 import app.footyos.ui.theme.FieldView
@@ -73,11 +77,13 @@ import app.footyos.ui.theme.FieldViews
 import app.footyos.ui.theme.IconChip
 import app.footyos.ui.theme.LocalFootyColors
 import app.footyos.ui.theme.MainButton
+import app.footyos.ui.theme.Motion
 import app.footyos.ui.theme.Pitch
 import app.footyos.ui.theme.PitchRun
 import app.footyos.ui.theme.QuietButton
 import app.footyos.ui.theme.Space
 import app.footyos.ui.theme.TabBarHeight
+import app.footyos.ui.theme.moved
 import app.footyos.ui.theme.pitchWords
 import java.time.DayOfWeek
 import java.time.LocalDate
@@ -87,8 +93,9 @@ import kotlinx.coroutines.launch
  * Today: two pages over one football field that runs from edge to edge. The first names the
  * day's session, with one button for it and a panel with the day in numbers above the tab bar.
  * Scrolling on to the second pulls the view back until the whole field shows, with the drills on
- * it where they start. Today draws under the status bar and under the bar of tabs, and keeps its
- * words clear of both.
+ * it where they start. Opening one brings its part of the field above a panel with its words, and
+ * the pages stay where they are until it is closed. Today draws under the status bar and under the
+ * bar of tabs, and keeps its words clear of both.
  *
  * The main button leads where [sessionPage] says: through [onGym] to one of the two gym
  * sessions, and through [open] anywhere else. [open] also leads to Food and to the week.
@@ -124,22 +131,37 @@ internal fun TodayScreen(
     var first by remember { mutableStateOf(FieldView(top = 0f, metre = 0f)) }
     var whole by remember { mutableStateOf(FieldView(top = 0f, metre = 0f)) }
 
+    // And how it lies under the open drill.
+    var near by remember { mutableStateOf(FieldView(top = 0f, metre = 0f)) }
+
+    // Kept by name, so a name that is no longer known means none.
+    var choice by rememberSaveable { mutableStateOf<String?>(null) }
+    var openId by rememberSaveable { mutableStateOf<String?>(null) }
+    var mirrored by rememberSaveable { mutableStateOf(false) }
+    var watching by rememberSaveable { mutableStateOf(false) }
+    val drill = remember(openId, mirrored) { FieldDrills.byId(openId)?.let { if (mirrored) it.mirrored() else it } }
+    val opening = moved(if (drill != null) 1f else 0f, Motion.Land)
+    val closed by remember(opening) { derivedStateOf { opening.value == 0f } }
+    // A drill that was closed stays drawn until the field is back.
+    var latest by remember { mutableStateOf(drill) }
+    if (drill != null) latest = drill
+    val drawn = if (drill == null && closed) null else latest
+
     // The way the field lies on the screen now. Read it only while placing or drawing, because it changes with every frame of a scroll.
     val seen = {
-        FieldViews.between(
+        val page = FieldViews.between(
             first.copy(top = first.top - dayScroll.value),
             whole.copy(top = whole.top - fieldScroll.value),
             pager.share,
         )
+        FieldViews.between(page, near, opening.value)
     }
-    // Kept by name, so a name that is no longer known means none.
-    var choice by rememberSaveable { mutableStateOf<String?>(null) }
-    var openId by rememberSaveable { mutableStateOf<String?>(null) }
 
     val scope = rememberCoroutineScope()
     val toField: () -> Unit = { scope.launch { settling.to(FIELD) } }
     val toDay: () -> Unit = { scope.launch { settling.to(DAY) } }
-    BackHandler(enabled = pager.currentPage == FIELD || pager.targetPage == FIELD, onBack = toDay)
+    val close = { openId = null }
+    BackHandler(enabled = drill != null || pager.currentPage == FIELD || pager.targetPage == FIELD) { if (drill != null) close() else toDay() }
 
     // Turning the phone or scrolling without a finger can stop the pages between two, where nothing lets go of them.
     val still = !pager.isScrollInProgress && !dayScroll.isScrollInProgress && !fieldScroll.isScrollInProgress
@@ -156,12 +178,15 @@ internal fun TodayScreen(
             view = seen,
             // The run belongs to the first screen and is gone halfway to the other.
             runAlpha = { (1f - 2 * pager.share).coerceAtLeast(0f) },
+            drill = drawn,
+            drillAlpha = { opening.value },
         )
         VerticalPager(
             pager,
             Modifier.fillMaxSize(),
             beyondViewportPageCount = 1,
             flingBehavior = settling,
+            userScrollEnabled = drill == null,
             pageNestedScrollConnection = settling.connection,
             // The field behind can't stretch along with a page, so the pages don't stretch either.
             overscrollEffect = null,
@@ -182,13 +207,34 @@ internal fun TodayScreen(
                     choice = Skill.entries.find { it.name == choice },
                     today = hero.run,
                     onChoice = { choice = it?.name },
-                    onOpen = { openId = it.id },
+                    open = drill != null,
+                    opening = { opening.value },
+                    onOpen = {
+                        // It always opens on its own side.
+                        openId = it.id
+                        mirrored = false
+                        watching = false
+                    },
                     onBack = toDay,
                     onField = { whole = it },
                 )
             }
         }
+        if (drawn != null) {
+            OpenDrill(
+                drawn,
+                opening = { opening.value },
+                view = seen,
+                onView = { near = it },
+                onWatch = if (clipOf(drawn) == null) null else ({ watching = true }),
+                onMirror = { mirrored = !mirrored },
+                onClose = close,
+            )
+        }
     }
+
+    val clip = drill?.let(::clipOf)
+    if (watching && clip != null) DemoDialog(clip, startRight = drill.side == Side.Right) { watching = false }
 }
 
 // The two pages of Today, from the top.

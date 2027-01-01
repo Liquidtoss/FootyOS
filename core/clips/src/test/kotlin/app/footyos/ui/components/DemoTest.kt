@@ -6,7 +6,7 @@ import org.junit.Test
 
 class DemoTest {
     @Test fun everyMovementHasItsOwnClip() {
-        val demos = ExerciseCatalog.exercises.map(Demo::of) + listOf(Demo.bodyFeint, Demo.cutInside, Demo.stopStart)
+        val demos = ExerciseCatalog.exercises.map(Demo::of) + listOfNotNull(Demo.bodyFeint, Demo.cutInside, Demo.stopStart, Demo.cruyffTurn)
         val clips = demos.flatMap { it.clips }
         assertEquals(clips.size, clips.toSet().size)
     }
