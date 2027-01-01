@@ -1,0 +1,16 @@
+<!-- The run that cuts inside, round a ball. Together they read as an F. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:pathData="M39.5,78V49C39.5,37.5 46,31.5 57,31.5H71"
+        android:strokeWidth="11"
+        android:strokeColor="#F27B45"
+        android:strokeLineCap="round" />
+    <path
+        android:fillColor="#F5F5F7"
+        android:fillType="evenOdd"
+        android:pathData="M52,55.5a11.5,11.5 0,1 1,23 0a11.5,11.5 0,1 1,-23 0ZM62.98,51.48L62.98,48.14L60.16,46.7L60.8,45.55L63.5,45.15L66.2,45.55L66.83,46.7L64.02,48.14L64.02,51.48L67.17,53.76L70.34,52.73L70.84,49.61L72.13,49.86L73.34,52.3L73.8,55L72.9,55.95L70.66,53.72L67.49,54.75L66.28,58.45L68.24,61.15L71.37,60.66L71.53,61.96L69.58,63.87L67.16,65.14L65.97,64.58L67.41,61.76L65.45,59.06L61.55,59.06L59.59,61.76L61.03,64.58L59.84,65.14L57.42,63.87L55.47,61.96L55.63,60.66L58.76,61.15L60.72,58.45L59.51,54.75L56.34,53.72L54.1,55.95L53.2,55L53.66,52.3L54.87,49.86L56.16,49.61L56.66,52.73L59.83,53.76Z" />
+</vector>
